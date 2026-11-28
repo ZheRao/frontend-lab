@@ -1,3 +1,5 @@
+# app/db/sqlite_errors.py
+
 import sqlite3
 from app.conventions import DBErrorKind
 
@@ -15,6 +17,12 @@ def translate_sqlite_error(err: BaseException) -> DBErrorKind:
             - 'SQLITE_CONSTRAINT_TRIGGER'
                 - if error message contains 'foreign key' -> DBErrorKind.FOREIGN_KEY
                 - if error message doesn't contain 'foreign key' -> DBErrorKind.UNRECOGNIZED
+            - 'SQLITE_CONSTRAINT_CHECK'
+                - if error message is 'CHECK constraint failed: projection_mode_exclusive' 
+                    -> DBErrorKind.EXCLUSIVITY
+                - if error message is 'CHECK constraint failed: perc_change_non_negative' 
+                    -> DBErrorKind.INVALID_PERC
+                - others -> DBErrorKind.UNRECOGNIZED
         - else -> DBErrorKind.UNRECOGNIZED
     """
     if not isinstance(err, sqlite3.Error): return DBErrorKind.UNRECOGNIZED
@@ -32,6 +40,13 @@ def translate_sqlite_error(err: BaseException) -> DBErrorKind:
         case "SQLITE_CONSTRAINT_TRIGGER": 
             if "foreign key" in str(err).lower():
                 return DBErrorKind.FOREIGN_KEY
+            else:
+                return DBErrorKind.UNRECOGNIZED
+        case "SQLITE_CONSTRAINT_CHECK":
+            if str(err) == 'CHECK constraint failed: perc_change_non_negative':
+                return DBErrorKind.NEGATIVE_PERC
+            elif str(err) == 'CHECK constraint failed: projection_mode_exclusive':
+                return DBErrorKind.EXCLUSIVITY
             else:
                 return DBErrorKind.UNRECOGNIZED
 

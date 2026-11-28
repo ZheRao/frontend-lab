@@ -8,6 +8,8 @@ class DBErrorKind(StrEnum):
     NOT_NULL = "not_null"
     FOREIGN_KEY = "foreign_key"
     BUSY = "busy"
+    NEGATIVE_PERC = "negative_perc"
+    EXCLUSIVITY = "exclusivity"
     UNRECOGNIZED = "unrecognized"
 
 class OutcomeKind(StrEnum):
@@ -19,6 +21,8 @@ class OutcomeKind(StrEnum):
     DUPLICATED = "duplicated"
     INVALID_NAME = "invalid_name"
     INVALID_VALUE = "invalid_value"
+    INVALID_PERC = "invalid_percentage"
+    EXCLUSIVITY_VIOLATION = "exclusivity_violation"
     DATABASE_BUSY = "database_busy"
     NOT_FOUND = "not_found"
     UPDATED = "updated"
