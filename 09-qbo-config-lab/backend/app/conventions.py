@@ -31,6 +31,7 @@ class OutcomeKind(StrEnum):
     DELETED = "deleted"
     REFERENCED = "referenced"
     INVALID_REFERENCE = "invalid_reference"
+    DIFF_PAIRED_ARRAY_LEN = "different_paired_array_lenth"
     UNKNOWN = "unknown"
 
 class BackendKeys(StrEnum):

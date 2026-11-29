@@ -79,7 +79,7 @@ def modify_client(db_path: str, client_id: int, name: str, modified_by: str) -> 
             cur = conn.execute(
                 """
                 UPDATE clients
-                SET name=?, name_standardized=?, modified_by=?
+                SET name=?, name_standardized=?, modified_by=?, modified_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
                 WHERE id=?
                 RETURNING id, name, modified_by
                 """,
