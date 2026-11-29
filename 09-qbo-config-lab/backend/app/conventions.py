@@ -1,3 +1,5 @@
+# app/conventions.py
+
 from enum import StrEnum
 
 class DBErrorKind(StrEnum):
