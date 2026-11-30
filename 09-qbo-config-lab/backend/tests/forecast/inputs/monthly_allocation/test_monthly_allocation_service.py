@@ -286,7 +286,7 @@ def test_replace_failure_mid_transaction_keeps_existing_schedule(db_path, client
     before = schedule(db_path)
     def boom(*args, **kwargs):
         raise sqlite3.OperationalError("simulated failure after delete")
-    monkeypatch.setattr(service, "_post_monthly_allocations", boom)
+    monkeypatch.setattr(service, "_post_monthly_allocations_no_crop", boom)
     out = replace(db_path, month_ids=[1], percs=[100])
     assert out[OUTCOME] != OutcomeKind.UPDATED
     assert schedule(db_path) == before

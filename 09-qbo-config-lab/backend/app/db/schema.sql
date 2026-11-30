@@ -159,6 +159,7 @@ CREATE TABLE monthly_allocation (
     client_id       INTEGER NOT NULL,
     forecast_year   INTEGER NOT NULL,
     source_id       INTEGER NOT NULL,
+    crop_id         INTEGER,
     month_id        INTEGER NOT NULL,
     perc            REAL NOT NULL,  -- 2.5 means 2.5%
     modified_by     TEXT NOT NULL,
@@ -169,13 +170,16 @@ CREATE TABLE monthly_allocation (
         FOREIGN KEY (forecast_year) REFERENCES forecast_years(forecast_year) ON DELETE RESTRICT,
     CONSTRAINT fk_schedule_to_source
         FOREIGN KEY (source_id) REFERENCES sources(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_schedule_to_crop
+        FOREIGN KEY (crop_id) REFERENCES crops(id) ON DELETE RESTRICT,
     CONSTRAINT perc_between_0_100
         CHECK (perc >= 0 AND  perc <= 100),
-    CONSTRAINT uq_monthly_allocation
-        UNIQUE (client_id, forecast_year, source_id, month_id),
     CONSTRAINT month_value
         CHECK (month_id BETWEEN 1 AND 12)
 );
+
+CREATE UNIQUE INDEX uq_monthly_allocation
+    ON monthly_allocation (client_id, forecast_year, source_id, IFNULL(crop_id, 0), month_id);
 
 
 INSERT INTO crops (name, name_standardized, modified_by)
