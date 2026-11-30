@@ -23,3 +23,8 @@ class QBOConfigCreateRequest(BaseModel):
     perc_change: float | None
     current_value: float | None
     memo: str | None
+
+class QBOBatchInit(BaseModel):
+    client_id: int 
+    forecast_year: int 
+    source_ids: list[int]

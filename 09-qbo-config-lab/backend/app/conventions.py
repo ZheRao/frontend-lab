@@ -32,6 +32,7 @@ class OutcomeKind(StrEnum):
     REFERENCED = "referenced"
     INVALID_REFERENCE = "invalid_reference"
     DIFF_PAIRED_ARRAY_LEN = "different_paired_array_lenth"
+    EMPTY_INPUT = "empty_input"
     UNKNOWN = "unknown"
 
 class BackendKeys(StrEnum):
@@ -40,3 +41,4 @@ class BackendKeys(StrEnum):
     """
     OUTCOME = "outcome"
     RESULT = "result"
+    VIOLATION_DETAIL = "violation_detail"
