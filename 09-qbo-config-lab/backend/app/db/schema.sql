@@ -73,9 +73,11 @@ CREATE TABLE cash_flow_categories (
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
     name                    TEXT NOT NULL,
     name_standardized       TEXT NOT NULL,
+    category_order          INTEGER NOT NULL,
     modified_by             TEXT NOT NULL,
     modified_at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    CONSTRAINT uq_qbo_category_name UNIQUE (name_standardized)
+    CONSTRAINT uq_qbo_category_name UNIQUE (name_standardized),
+    CONSTRAINT uq_category_order UNIQUE (category_order)
 );
 
 CREATE TABLE config_sources (
@@ -223,12 +225,12 @@ VALUES  (2026, 'Zhe'),
         (2029, 'Zhe');
 
 
-INSERT INTO cash_flow_categories (id, name, name_standardized, modified_by)
-VALUES  (1, 'Cash Inflow From Operations', 'cash_inflow_from_operations', 'Zhe'),
-        (2, 'Cash Inflow From Financing', 'cash_inflow_from_financing', 'Zhe'),
-        (3, 'Direct Input Costs', 'direct_input_costs', 'Zhe'),
-        (4, 'Operating Expenses', 'operating_expenses', 'Zhe'),
-        (5, 'Additional Cash Outflow', 'additional_cash_outflow', 'Zhe');
+INSERT INTO cash_flow_categories (id, name, name_standardized, modified_by, category_order)
+VALUES  (1, 'Cash Inflow From Operations', 'cash_inflow_from_operations', 'Zhe', 1),
+        (2, 'Cash Inflow From Financing', 'cash_inflow_from_financing', 'Zhe', 2),
+        (3, 'Direct Input Costs', 'direct_input_costs', 'Zhe', 3),
+        (4, 'Operating Expenses', 'operating_expenses', 'Zhe', 4),
+        (5, 'Additional Cash Outflow', 'additional_cash_outflow', 'Zhe', 5);
 
 
 INSERT INTO config_sources (id, name, name_standardized, modified_by)

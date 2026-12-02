@@ -1,6 +1,6 @@
 // src/app/navigation.js
 
-import { House, Users, Sprout } from 'lucide-react'
+import { House, Users, Sprout, ChartCandlestick, CalendarClock } from 'lucide-react'
 
 export const navItems = [
     {
@@ -25,6 +25,24 @@ export const navItems = [
         homeCard: {
             title: "Crop Plans",
             description: "Configure crop inputs"
+        }
+    },
+    {
+        path: "/qbo-config",
+        label: "QBO Input Configuration",
+        icon: ChartCandlestick,
+        homeCard: {
+            title: "QBO Configuration",
+            description: "Configure QBO financial inputs"
+        }
+    },
+    {
+        path: "/debt-schedule",
+        label: "Debt Schedule",
+        icon: CalendarClock,
+        homeCard: {
+            title: "Debt Schedule",
+            description: "Configure debt schedules"
         }
     }
 ]

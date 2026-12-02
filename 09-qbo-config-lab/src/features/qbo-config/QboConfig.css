@@ -1,0 +1,186 @@
+/* =========================================================
+   QBO CONFIG — Add Sources dialog
+   Builds on global.css (dialog, btn, actions) and the
+   field-dialog header classes from CropPlan.css.
+   ========================================================= */
+
+/* ---------- Toolbar: count on the left, Clear on the right ---------- */
+.init-dialog__toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clear is not destructive: a quiet text button, not btn-danger */
+.text-button {
+  appearance: none;
+  padding: 4px 6px;
+  margin-right: -6px;             /* align the text, not the hover box, to the edge */
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.text-button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.text-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---------- Category cards ---------- */
+.source-groups {
+  display: grid;
+  gap: 12px;
+}
+
+.source-group {
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  padding: 0 16px 8px;
+}
+
+.source-group__title {
+  padding: 14px 0 12px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
+.source-group__list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+  display: grid;
+}
+
+/* ---------- One selectable source row ---------- */
+/* The whole row is the label, so clicking the name toggles it */
+.source-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -10px;                /* hover area reaches the card padding */
+  padding: 8px 10px;
+  font-size: var(--fs-md);
+  color: var(--text);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.source-option:hover {
+  background: var(--surface-button);
+}
+
+/* Round checkbox: native input, restyled */
+.source-option__check {
+  appearance: none;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+  background: transparent center / 12px no-repeat;
+  cursor: pointer;
+}
+
+.source-option:hover .source-option__check {
+  border-color: var(--text-muted);
+}
+
+/* Checked: filled light circle with a dark tick.
+   The tick colour is fixed because a data-URI SVG cannot read CSS variables;
+   match it to --text-on-light if that token changes. */
+.source-option__check:checked {
+  background-color: var(--light);
+  border-color: var(--light);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.5 3.6' fill='none' stroke='%230a0a0a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.source-option__check:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---------- Empty state: every source already added ---------- */
+.init-dialog__empty {
+  padding: 24px 16px;
+  font-size: var(--fs-sm);
+  text-align: center;
+  color: var(--text-faint);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+/* ---------- Initialization defaults: recessed, reference only ---------- */
+.init-dialog__defaults {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.init-dialog__defaults-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.init-dialog__defaults-text {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* Wider variant for the Add Sources dialog */
+.dialog--xwide {
+  width: min(820px, calc(100% - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+/* Group header: title left, actions right, divider across the full card */
+.source-group__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.source-group__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.source-group__actions {
+  display: flex;
+  gap: 4px;
+  margin-right: -6px;   /* align the last label with the card edge */
+}
+
+/* Two columns of sources once the dialog is wide enough */
+.source-group__list {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: 20px;
+}
