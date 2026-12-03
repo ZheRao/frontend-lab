@@ -72,7 +72,7 @@ function Overview() {
     const [sysState, setSysState] = useState('idle')    // 'idle' | 'processing' | 'loading' | 'success'
     const [error, setError] = useState(null)    // {type, code, title, message, recovery}
     const isSysBusy = sysState !== 'idle' || error !== null || catalog.status !== 'ready'
-    const [processingBranch, setProcessingBranch] = useState('')  // 'qbo-actual' | 'qbo-config' | 'monthly-allocation' | 'init'
+    const [processingBranch, setProcessingBranch] = useState(null)  // {type, context, client_id, forecast_year} - type: 'qbo-actual' | 'qbo-config' | 'monthly-allocation' | 'init'
 
     // URL context - get URL context + setting up context
     const [searchParams, setSearchParams] = useSearchParams()
@@ -94,13 +94,18 @@ function Overview() {
         rawRevisionId: revision_id,
         revisionList: valid_revisions
     })
-    // URL context - determine whether the context match the pulled data (for actuals and configs) so data can be displayed
+    // URL context - determine whether the context matches the pulled data (for actuals and configs) so data can be displayed
     const contextCanDisplayConfig = 
         url_state === 'valid' && 
         qboActuals?.client_id === client_id && 
         qboConfig?.client_id === client_id && 
         qboActuals?.forecast_year === forecast_year && 
         qboConfig?.forecast_year === forecast_year 
+    // URL context - determine whether the context matches the editing dialogs context, determines whether the editing dialogs can remain open
+    const contextCanOpenEdit = 
+        url_state === 'valid' && 
+        processingBranch !== null && 
+        processingBranch.context === all_context
 
     // resolved data
     const clients_keyed = transformCatalog({
@@ -168,6 +173,7 @@ function Overview() {
             // success
             if (refreshResult === 'success') {
                 setSysState('success')
+                setProcessingBranch(null)
             } else if (refreshResult === 'stale') {
                 setSysState(current => current==='processing' ? 'idle' : current)   // clear writer's pending, but if the system is under another loading, leave it alone
                 return
@@ -207,6 +213,9 @@ function Overview() {
     // request handler - batch init
     const handleBatchInit = async ({ client_id, forecast_year, source_ids }) => {
         if (sysState != 'idle' || isSysBusy || requestLock.current) return //safeguard against when system is not ready for a mutation
+
+        // context safeguard
+        if (processingBranch?.type !== 'init' || processingBranch.context !== all_context) return 
 
         await runWrite(() => postBatchInit({
             client_id,
@@ -330,10 +339,15 @@ function Overview() {
                                 <h2>QBO Configurations</h2>
                                 <button 
                                     type="button"
-                                    className="btn btn--primary"
+                                    className="btn btn-primary"
                                     disabled={isSysBusy}
                                     onClick={()=>{
-                                        setProcessingBranch('init')
+                                        setProcessingBranch({
+                                            type: 'init',
+                                            context: all_context,
+                                            client_id,
+                                            forecast_year
+                                        })
                                     }}
                                 >+ Add sources</button>
                             </div>
@@ -344,8 +358,8 @@ function Overview() {
 
                 {/* modals and dialogs */}
                 <InitModal 
-                    open={processingBranch === 'init'}
-                    onModalClose={()=>setProcessingBranch('')}
+                    open={contextCanOpenEdit && processingBranch.type === 'init'}
+                    onModalClose={()=>setProcessingBranch(null)}
                     client={client}
                     forecast_year={forecast_year}
                     available_sources={available_sources_organized}
