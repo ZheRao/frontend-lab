@@ -50,14 +50,14 @@ function FieldEditModal({ open, onModalClose, onRequestSubmit, contextKey, crop,
                             {client.name} · {forecastYear} · Rev {revision.revision_order} · {revision.name}
                         </p>
                     </div>
-                    <span className="field-dialog__crop">{crop.name}</span>
+                    <span className="field-dialog__subject">{crop.name}</span>
                 </header>
 
                 <div className="field-dialog__current">
                     <span className="field-dialog__current-label">Current value</span>
                     <span className="field-dialog__current-value" >
                         {fieldInfo ? formatValue(fieldInfo.value) : "—"}
-                        {fieldInfo && <span className="crop-field__unit">{catInfo.unit}</span>}
+                        {fieldInfo && <span className="value-field__unit">{catInfo.unit}</span>}
                     </span>
                     
                     {fieldInfo === undefined ? (
@@ -123,7 +123,7 @@ function FieldEditModal({ open, onModalClose, onRequestSubmit, contextKey, crop,
                                 <div className="history-entry__top">
                                     <span className="history-entry__value">
                                         {formatValue(record.value)}
-                                        <span className="crop-field__unit">{catInfo.unit}</span>
+                                        <span className="value-field__unit">{catInfo.unit}</span>
                                         {index === 0 && <span className="history-entry__badge">Current</span>}
                                     </span>
                                     <span className="history-entry__meta">

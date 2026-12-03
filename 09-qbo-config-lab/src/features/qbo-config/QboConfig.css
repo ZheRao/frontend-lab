@@ -15,34 +15,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Clear is not destructive: a quiet text button, not btn-danger */
-.text-button {
-  appearance: none;
-  padding: 4px 6px;
-  margin-right: -6px;             /* align the text, not the hover box, to the edge */
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-muted);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-}
-
-.text-button:hover:not(:disabled) {
-  color: var(--text);
-}
-
-.text-button:disabled {
-  color: var(--text-faint);
-  cursor: default;
-}
-
-.text-button:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
 
 /* ---------- Category cards ---------- */
 .source-groups {
@@ -151,12 +123,6 @@
   color: var(--text-muted);
 }
 
-/* Wider variant for the Add Sources dialog */
-.dialog--xwide {
-  width: min(820px, calc(100% - 32px));
-  max-height: calc(100dvh - 48px);
-  overflow-y: auto;
-}
 
 /* Group header: title left, actions right, divider across the full card */
 .source-group__header {

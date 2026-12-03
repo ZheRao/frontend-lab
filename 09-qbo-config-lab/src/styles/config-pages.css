@@ -1,0 +1,392 @@
+/* =========================================================
+   CONFIG PAGES — shared layer for configuration pages
+   (crop plan, QBO input configuration, …)
+
+   Load order in main.jsx, before App:
+     global.css → config-pages.css → feature CSS
+   Rules moved verbatim from CropPlan.css; no renames yet.
+   ========================================================= */
+
+
+/* ---------- Page (layer 0) ---------- */
+.config-page {
+  max-width: 1040px;
+  padding: 32px 40px 48px;
+  color: var(--text);
+  font-family: var(--font);
+  margin-inline: auto;
+}
+
+.config-page__header {
+  margin-bottom: 20px;
+}
+
+.config-page__title {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+}
+
+.config-page__subtitle {
+  margin: 4px 0 0;
+  font-size: var(--fs-md);
+  color: var(--text-faint);
+}
+
+
+/* ---------- Workspace panel (layer 1) ---------- */
+.workspace {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 24px;
+}
+
+.context {
+  display: grid;
+  gap: 20px;
+}
+
+.context__selectors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.control {
+  display: grid;
+  gap: 6px;
+}
+
+.control__label {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+.control__label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.control__select {
+  appearance: none;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  padding: 10px 12px;
+  font: inherit;
+  font-size: var(--fs-md);
+}
+
+.control__select:focus-visible,
+.revision-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+
+/* ---------- Revisions ---------- */
+.revision-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.revision-button {
+  background: var(--surface-button);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 6px 14px;
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.revision-button--selected {
+  background: var(--light);
+  color: var(--text-on-light);
+  border-color: var(--light);
+  font-weight: 600;
+}
+
+
+/* ---------- Workspace message (empty / invalid / partial states) ---------- */
+.workspace__message {
+  margin: 24px 0 0;
+  padding: 40px 24px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  text-align: center;
+  font-size: var(--fs-md);
+  color: var(--text-faint);
+}
+
+
+/* ---------- Legend + indicators: shape carries meaning ---------- */
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.legend .indicator--inherited {
+  margin-left: 12px;
+}
+
+.indicator {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.indicator--local {
+  background: var(--success);
+}
+
+.indicator--inherited {
+  border: 1.5px solid var(--text-faint);
+}
+
+
+/* ---------- Value field: a button that doesn't look like one ---------- */
+.value-field {
+  appearance: none;
+  display: block;
+  width: 100%;
+  margin: -8px -10px;   /* extend the hover area without shifting the text */
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+}
+
+.value-field:hover {
+  background: var(--surface-button);
+}
+
+.value-field:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 0;
+}
+
+.value-field__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.value-field__value {
+  display: block;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.value-field__value--missing {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.value-field__unit {
+  margin-left: 4px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+/* Pencil appears only on hover or keyboard focus */
+.value-field__edit-icon {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  opacity: 0;
+  color: var(--text-faint);
+}
+
+.value-field:hover .value-field__edit-icon,
+.value-field:focus-visible .value-field__edit-icon {
+  opacity: 1;
+}
+
+
+/* ---------- Field dialog: header ---------- */
+.field-dialog__header {
+  display: grid;
+  gap: 4px;
+}
+
+.field-dialog__title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.field-dialog__subject {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.field-dialog__context {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+
+/* ---------- Field dialog: current value (recessed, reference only) ---------- */
+.field-dialog__current {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.field-dialog__current-label {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.field-dialog__current-value {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-dialog__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.field-dialog__memo {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.field-dialog__unit-hint {
+  color: var(--text-faint);
+}
+
+
+/* ---------- Field dialog: history ---------- */
+.field-dialog__history {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+
+.field-dialog__history-title {
+  margin: 0 0 10px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.field-dialog__empty {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.history-entry {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.history-entry__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.history-entry__value {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-entry__badge {
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--surface-button);
+  border-radius: var(--radius-pill);
+}
+
+.history-entry__meta {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.history-entry__memo {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.history-entry__memo--empty {
+  color: var(--text-faint);
+}
+
+
+/* ---------- Narrow screens (shared parts only) ---------- */
+@media (max-width: 640px) {
+  .config-page {
+    padding: 24px 16px;
+  }
+
+  .workspace {
+    padding: 16px;
+  }
+
+  .context__selectors {
+    grid-template-columns: 1fr;
+  }
+}

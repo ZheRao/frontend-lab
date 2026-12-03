@@ -17,6 +17,8 @@ import { InitModal } from './Modals.jsx'
 
 import { ApiError } from '../../ApiError.js'
 
+import './QboConfig.css'
+
 /* 
 resolved data needs to be
 {
@@ -46,8 +48,6 @@ import { urlStates, transformCatalog } from '../helpers.js'
 import { organize_sources_under_category } from './helpers.js'
 
 import { UNKNOWN_ERROR } from '../errors_objs.js'
-
-import './QboConfig.css'
 
 function Overview() {
 
@@ -134,7 +134,7 @@ function Overview() {
 
         next.set(component, value)
         if (component === "client" || component === "year") {
-            next.set("revision", "1")
+            next.set("revision", String(revisions_keyed[1].id))
         }
         setSearchParams(next)
     }
@@ -225,11 +225,11 @@ function Overview() {
         {catalog.status !== 'ready' ? (
             <h2>Preparing catalog data</h2>
         ) : (
-            <div className="crop-plan">
+            <div className="config-page">
                 {/* headers */}
-                <header className="crop-plan__header">
-                    <h1 className="crop-plan__title">QBO Input Configuration</h1>
-                    <p className="crop-plan__subtitle">Forecast inputs by client and year</p>
+                <header className="config-page__header">
+                    <h1 className="config-page__title">QBO Input Configuration</h1>
+                    <p className="config-page__subtitle">Forecast inputs by client and year</p>
                 </header>
 
                 {/* client/year selector + revision selector + config section */}

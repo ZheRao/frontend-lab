@@ -102,6 +102,36 @@ h1, h2, h3, h4, p {
   border-color: #d6d6d6;
 }
 
+/* Clear is not destructive: a quiet text button, not btn-danger */
+.text-button {
+  appearance: none;
+  padding: 4px 6px;
+  margin-right: -6px;             /* align the text, not the hover box, to the edge */
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+
+.text-button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.text-button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.text-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 /* Safe / dismissive action (Cancel, Rename on rows): use `btn btn-secondary`.
    No rule needed — .btn alone is already the outlined style. The class stays
    in the markup to state intent and as a hook if it ever needs to differ. */
@@ -142,6 +172,13 @@ h1, h2, h3, h4, p {
 /* variant: wide dialog with scollable content (field editor) */
 .dialog--wide {
   width: min(560px, calc(100% - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+/* Wider variant for the Add Sources dialog */
+.dialog--xwide {
+  width: min(820px, calc(100% - 32px));
   max-height: calc(100dvh - 48px);
   overflow-y: auto;
 }

@@ -465,11 +465,11 @@ function Overview() {
                     />
                 </div>
             ) : (
-                <div className="crop-plan">
+                <div className="config-page">
                     {/* headers */}
-                    <header className="crop-plan__header">
-                        <h1 className="crop-plan__title">Crop Plan Configuration</h1>
-                        <p className="crop-plan__subtitle">Forecast inputs by client and year</p>
+                    <header className="config-page__header">
+                        <h1 className="config-page__title">Crop Plan Configuration</h1>
+                        <p className="config-page__subtitle">Forecast inputs by client and year</p>
                     </header>
 
                     {/* client/year selection, revision, crop cards  */}

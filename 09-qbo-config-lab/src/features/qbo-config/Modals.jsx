@@ -33,7 +33,7 @@ export function InitModal({ open, onModalClose, onRequestSubmit, client, forecas
     const nonSelected = sourceSelected.length === 0
 
     return (
-        <dialog ref={dialogRef} onClose={onModalClose} className="dialog dialog--xwide">
+        <dialog ref={dialogRef} onClose={()=>{setSourceSelected([]); onModalClose()}} className="dialog dialog--xwide">
             {/* the dialog */}
             <form 
                 className="dialog-body"
@@ -54,7 +54,7 @@ export function InitModal({ open, onModalClose, onRequestSubmit, client, forecas
                             {client?.name} · {forecast_year}
                         </p>
                     </div>
-                    <span className="field-dialog__crop">Select the sources you want to initialize.</span>
+                    <span className="field-dialog__subject">Select the sources you want to initialize.</span>
                 </header>
 
                 {/* selected sources count, clear option */}
