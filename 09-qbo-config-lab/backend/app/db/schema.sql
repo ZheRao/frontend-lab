@@ -243,7 +243,7 @@ VALUES  (1, 'QBO Inputs (Income Statement)', 'qbo_inputs_income_statement', 'Zhe
 INSERT INTO sources (id, name, name_standardized, cash_flow_category_id, config_source_id, is_positive_signed, modified_by)
 VALUES  (1, 'CROPS — CURRENT YEAR CROP SALES', 'current_production', 1, 3, 1, 'Zhe'),
         (2, 'CROPS — OPENING INVENTORY SALES', 'prior_inventory', 1, 3, 1, 'Zhe'),
-        (3, 'CUSTOM WORK Receipt', 'custom_work_receipt', 1, 1, 1, 'Zhe'),
+        (3, 'CUSTOM WORK RECEIPT', 'custom_work_receipt', 1, 1, 1, 'Zhe'),
         (4, 'GOVT PROGRAM PAYMENTS', 'gov_payments', 1, 1, 1, 'Zhe'),
         (5, 'CROP INSURANCE', 'insurance_crop_hail', 1, 1, 1, 'Zhe'),
         (6, 'REBATES', 'rebates', 1, 1, 1, 'Zhe'),

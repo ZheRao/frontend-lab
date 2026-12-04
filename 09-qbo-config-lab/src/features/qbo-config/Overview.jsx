@@ -18,6 +18,8 @@ import {
 
 import { InitModal } from './Modals.jsx'
 
+import CategoryCard from './CategoryCard.jsx'
+
 import { ApiError } from '../../ApiError.js'
 
 import './QboConfig.css'
@@ -174,8 +176,7 @@ function Overview() {
         revisions_keyed_id,
         sources_keyed
     ])
-    console.log("resolved actuals: ", resolved_actuals)
-    console.log("resolved data: ", resolved_data)
+    // console.log("resolved_data: ", resolved_data)
 
     // for batch init - prepare client
     const client = clients_keyed[String(client_id)]
@@ -385,27 +386,36 @@ function Overview() {
                     ) : sysState === 'loading'? (
                         <p>Loading dialog</p>
                     ) : (
-                        <section>
+                        <section className="qbo-config">
                             {/* header and batch init button */}
-                            <div>
-                                <h2>QBO Configurations</h2>
-                                <button 
-                                    type="button"
-                                    className="btn btn-primary"
-                                    disabled={isSysBusy}
-                                    onClick={()=>{
-                                        setProcessingBranch({
-                                            type: 'init',
-                                            context: all_context,
-                                            client_id,
-                                            forecast_year
-                                        })
-                                    }}
-                                >+ Add sources</button>
+                            <div className="qbo-config__header">
+                                <h2 className="qbo-config__title">QBO Configurations</h2>
+                                <div className="qbo-config__tools">
+                                    <button 
+                                        type="button"
+                                        className="btn btn-secondary"
+                                        disabled={isSysBusy}
+                                        onClick={()=>{
+                                            setProcessingBranch({
+                                                type: 'init',
+                                                context: all_context,
+                                                client_id,
+                                                forecast_year
+                                            })
+                                        }}
+                                    >+ Add sources</button>
+                                </div>
                             </div>
 
                             {/* expandable category section */}
-                            
+                            <CategoryCard
+                                sources_keyed={sources_keyed}
+                                cf_categories_keyed={cf_category_keyed}
+                                resolved_data={resolved_data}
+                                current_revision_id={revision_id}
+                                revisions_keyed_order={revisions_keyed_order}
+                                forecast_year={forecast_year}
+                            />
                         </section>
                     )}
 

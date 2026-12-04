@@ -150,3 +150,181 @@
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   column-gap: 20px;
 }
+
+/* =========================================================
+   Append to QboConfig.css
+   Main page: system block, collapsible categories, source rows
+   ========================================================= */
+
+/* ---------- QBO Configuration System block (inside .workspace) ---------- */
+.qbo-config {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 16px;
+}
+
+.qbo-config__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.qbo-config__title {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+
+/* Add Sources button with the legend tucked under it, right-aligned */
+.qbo-config__tools {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+
+
+/* ---------- Category card (collapsible <details>) ---------- */
+.qbo-categories {
+  display: grid;
+  gap: 12px;
+}
+
+.qbo-category {
+  background: transparent;                 /* frame only, sits on the workspace */
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.qbo-category__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  cursor: pointer;
+  list-style: none;                         /* hide the native triangle */
+  border-radius: var(--radius-card);
+}
+
+.qbo-category__summary::-webkit-details-marker {
+  display: none;                            /* Safari's native triangle */
+}
+
+.qbo-category__summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.qbo-category__chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+.qbo-category[open] .qbo-category__chevron {
+  transform: rotate(90deg);
+}
+
+.qbo-category__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.qbo-category__count {
+  margin-left: auto;                        /* pushes the count to the right edge */
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Category body: a grid of source tiles, two per row when there's room */
+.qbo-category__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  margin: 0 20px;
+  padding: 16px 0 20px;
+  border-top: 1px solid var(--border);
+}
+
+
+/* ---------- Source row ---------- */
+
+/* One source = one recessed tile */
+.qbo-source {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+}
+
+.qbo-source + .qbo-source {
+  border-top: 1px solid var(--border);
+}
+
+.qbo-source__name {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+/* Actual and projection side by side inside the tile */
+.qbo-source__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 20px;
+}
+
+.qbo-source__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.qbo-source__allocation {
+  flex-shrink: 0;                          /* long names wrap, the button doesn't */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.qbo-source__allocation:hover {
+  color: var(--text);
+  background: var(--surface-button);
+}
+
+.qbo-source__allocation:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 640px) {
+  .qbo-config__header {
+    flex-direction: column;
+  }
+
+  .qbo-config__tools {
+    justify-items: start;
+  }
+
+  .qbo-source__fields {
+    grid-template-columns: 1fr;
+  }
+}
+

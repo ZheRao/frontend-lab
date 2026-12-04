@@ -33,3 +33,11 @@ export function transformCatalog({ catalog, col }) {
         ])
     )
 }
+
+export function formatValue(value) {
+    const decimals = Number.isInteger(value) ? 0 : 2
+    return new Intl.NumberFormat("en-CA", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+    }).format(value)
+}

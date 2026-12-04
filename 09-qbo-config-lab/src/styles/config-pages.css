@@ -181,6 +181,10 @@
   background: var(--surface-button);
 }
 
+.value-field:disabled { cursor: default; }
+.value-field:disabled:hover { background: transparent; }
+.value-field:disabled .value-field__edit-icon { display: none; }
+
 .value-field:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 0;
@@ -228,6 +232,25 @@
 .value-field:hover .value-field__edit-icon,
 .value-field:focus-visible .value-field__edit-icon {
   opacity: 1;
+}
+
+/* Secondary line under a value: method, or "Edited in Rev 1" */
+.value-field__note {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.value-field__badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 1px 8px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--surface-button);
+  border-radius: var(--radius-pill);
 }
 
 
