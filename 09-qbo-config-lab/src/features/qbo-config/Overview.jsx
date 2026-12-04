@@ -1,6 +1,6 @@
 // features/quo-config/Overview.jsx
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { postBatchInit } from './qboApi.js'
@@ -10,7 +10,10 @@ import {
     revisions,
     cash_flow_categories,
     forecast_years,
-    sources
+    sources,
+    sample_actuals,
+    sample_configs,
+    sample_allocations
 } from './sampleData.js'
 
 import { InitModal } from './Modals.jsx'
@@ -22,35 +25,34 @@ import './QboConfig.css'
 /* 
 resolved data needs to be
 {
-    actual: {
-        category1: {
-            source1: [
-                {id, value, memo, modified_by, modified_at},
-                ...
-            ]
-        },
-        category 2: ...
-    },
-    config: {
-        category1: {
-            source1: [
-                {id, revision_id, perc_change, current_value, memo, modified_by, modified_at, }, // ordered by revision_order, then by id
-                ...
-            ]
+    category_id1: {
+        source1: {
+            actuals: {
+                id, value, memo, modified_by, modified_at,
+                history: [{id, value, memo, modified_by, modified_at}, ...]
+            }
+            configs: {  // for the raw data, ordered by revision_order, then by id, passed in only current revision unless inherited
+                id, revision_id, perc_change, current_value, memo, modified_by, modified_at,
+                projected_value,
+                is_inherited: record_revision_order < current_revision_order,
+                method: 'derived' | 'fixed'
+                history: [{id, ..., projected_value, is_inherited, method}, ...]
+            }
         }
-        category2: ...
     }
 }
 */
 
 // given a client id, forecast year, revision id and a list of valid clients, years and revisions, determine whether current URL is valid
 import { urlStates, transformCatalog } from '../helpers.js'
-import { organize_sources_under_category } from './helpers.js'
+import { organize_sources_under_category, resolve_actuals, resolve_configs } from './helpers.js'
 
 import { UNKNOWN_ERROR } from '../errors_objs.js'
 
-function Overview() {
+let render = 0
 
+function Overview() {
+    console.log(++render)
     // locks and generation counters
     const requestLock = useRef(false)
     const requestNum = useRef(0)
@@ -64,8 +66,8 @@ function Overview() {
         forecast_years: forecast_years,
         sources: sources
     })
-    const [qboActuals, setQboActuals] = useState(null) // {client_id, forecast_year, rows}
-    const [qboConfig, setQboConfig] = useState(null)    // {client_id, forecast_year, rows}
+    // const [qboActuals, setQboActuals] = useState(null) // {client_id, forecast_year, rows}
+    // const [qboConfig, setQboConfig] = useState(null)    // {client_id, forecast_year, rows}
     const [monthlyAllocation, setMonthlyAllocation] = useState(null)    // {client_id, fiscal_year, source_id, rows}
 
     // system states
@@ -81,6 +83,17 @@ function Overview() {
     const revision_id = searchParams.get("revision") && Number(searchParams.get("revision"))
     const client_year_context = `${client_id}|${forecast_year}`
     const all_context = `${client_year_context}|${revision_id}`
+    // temp
+    const [qboActuals, setQboActuals] = useState({
+        client_id,
+        forecast_year,
+        rows: sample_actuals
+    })
+    const [qboConfig, setQboConfig] = useState({
+        client_id,
+        forecast_year,
+        rows: sample_configs
+    })
     // URL context - determine whether the current URL is valid
     const extract_ids = (list) => (list.map((l) => (l.id)))
     const valid_client_ids = extract_ids(catalog.clients)
@@ -94,12 +107,15 @@ function Overview() {
         rawRevisionId: revision_id,
         revisionList: valid_revisions
     })
-    // URL context - determine whether the context matches the pulled data (for actuals and configs) so data can be displayed
-    const contextCanDisplayConfig = 
+    // URL context - matches actuals for actuals data fetch and displaying
+    const actualsContextMatches = 
         url_state === 'valid' && 
         qboActuals?.client_id === client_id && 
-        qboConfig?.client_id === client_id && 
-        qboActuals?.forecast_year === forecast_year && 
+        qboActuals?.forecast_year === forecast_year
+    // URL context - matches configs for configs data fetch and displaying
+    const configsContextMatches = 
+        url_state === 'valid' && 
+        qboConfig?.client_id === client_id &&
         qboConfig?.forecast_year === forecast_year 
     // URL context - determine whether the context matches the editing dialogs context, determines whether the editing dialogs can remain open
     const contextCanOpenEdit = 
@@ -108,23 +124,58 @@ function Overview() {
         processingBranch.context === all_context
 
     // resolved data
-    const clients_keyed = transformCatalog({
-        catalog: catalog.clients,
-        col: "id"
-    })
-    const revisions_keyed = transformCatalog({
-        catalog: catalog.revisions,
-        col: "revision_order"
-    })
-    const cf_category_keyed = transformCatalog({
-        catalog: catalog.cash_flow_categories,
-        col: "id"
-    })
-    const sources_keyed = transformCatalog({
+    const clients_keyed = useMemo(() => transformCatalog({
         catalog: catalog.sources,
         col: "id"
-    })
-    const resolved_data = !contextCanDisplayConfig ? {} : {"placeholder": 1}
+    }), [catalog.clients])
+    const revisions_keyed_order = useMemo(() => transformCatalog({
+        catalog: catalog.revisions,
+        col: "revision_order"
+    }), [catalog.revisions])
+    const revisions_keyed_id = useMemo(() => transformCatalog({
+        catalog: catalog.revisions,
+        col: "id"
+    }), [catalog.revisions])
+    const cf_category_keyed = useMemo(() => transformCatalog({
+        catalog: catalog.cash_flow_categories,
+        col: "id"
+    }), [catalog.cash_flow_categories])
+    const sources_keyed = useMemo(() => transformCatalog({
+        catalog: catalog.sources,
+        col: "id"
+    }), [catalog.sources])
+    const resolved_actuals = useMemo(() => {
+        if (!actualsContextMatches) return {}
+
+        return resolve_actuals({
+            actuals: qboActuals.rows,
+            sources_keyed
+        })
+    }, [
+        actualsContextMatches,
+        qboActuals,
+        sources_keyed
+    ])
+    const target_revision = revisions_keyed_id[revision_id]
+    const resolved_data = useMemo(() => {
+        if (!actualsContextMatches || !configsContextMatches || !target_revision) return {}
+
+        return resolve_configs({
+            configs: qboConfig.rows,
+            resolved_actuals,
+            target_revision,
+            revisions_keyed_by_id: revisions_keyed_id,
+            sources_keyed
+        })
+    }, [
+        configsContextMatches,
+        resolved_actuals,
+        target_revision,
+        revisions_keyed_id,
+        sources_keyed
+    ])
+    console.log("resolved actuals: ", resolved_actuals)
+    console.log("resolved data: ", resolved_data)
 
     // for batch init - prepare client
     const client = clients_keyed[String(client_id)]
@@ -139,7 +190,7 @@ function Overview() {
 
         next.set(component, value)
         if (component === "client" || component === "year") {
-            next.set("revision", String(revisions_keyed[1].id))
+            next.set("revision", String(revisions_keyed_order[1].id))
         }
         setSearchParams(next)
     }
@@ -305,7 +356,7 @@ function Overview() {
                                 {/* revision selector */}
                                 <div className="revision-group" role="group" aria-labelledby='revision-label'>
                                     {(Object.keys(resolved_data).length === 0 
-                                        ? [revisions_keyed["1"]]  // revision_order 1
+                                        ? [revisions_keyed_order["1"]]  // revision_order 1
                                         : sort_obj_asc(catalog.revisions,'revision_order')
                                     ).map((r) => {
                                         const is_selected = r.id === revision_id
@@ -335,6 +386,7 @@ function Overview() {
                         <p>Loading dialog</p>
                     ) : (
                         <section>
+                            {/* header and batch init button */}
                             <div>
                                 <h2>QBO Configurations</h2>
                                 <button 
@@ -351,6 +403,9 @@ function Overview() {
                                     }}
                                 >+ Add sources</button>
                             </div>
+
+                            {/* expandable category section */}
+                            
                         </section>
                     )}
 
