@@ -3,12 +3,17 @@
 import { Pencil } from "lucide-react"
 import { formatValue } from "../helpers"
 
-export function ActualField({ fiscal_year, actual, onSelect, readOnly }) {
+export function ActualField({ fiscal_year, actual, onSelect, readOnly, s_id, cat_id }) {
     return (
         <button 
             type="button"
             className="value-field"
             disabled={readOnly}
+            onClick={()=>onSelect({
+                type: 'qbo-actual',
+                source_id: s_id,
+                cf_category_id: cat_id
+            })}
         >
             <span className="value-field__label">
                 Prior actual · {fiscal_year}
@@ -22,11 +27,16 @@ export function ActualField({ fiscal_year, actual, onSelect, readOnly }) {
     )
 }
 
-export function ConfigField({ forecast_year, config, onSelect }) {
+export function ConfigField({ forecast_year, config, onSelect, s_id, cat_id }) {
     return (
         <button 
             type="button"
             className="value-field"
+            onClick={()=>onSelect({
+                type: 'qbo-config',
+                source_id: s_id,
+                cf_category_id: cat_id
+            })}
         >
             <span className="value-field__label">
                 Projection · {forecast_year}

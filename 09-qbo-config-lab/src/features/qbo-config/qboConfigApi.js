@@ -1,8 +1,17 @@
-// features/qbo-config/qboApi.js
+// features/qbo-config/qboConfigApi.js
 
 import { unknownMutationOutcome, ApiError } from "../../ApiError"
 import { baseURL } from "../config"
 
+
+const isValidQboConfig = (config) => 
+    Number.isInteger(config?.id) && 
+    Number.isInteger(config?.client_id) && 
+    Number.isInteger(config?.forecast_year) &&
+    Number.isInteger(config?.source_id) &&
+    Number.isInteger(config?.revision_id) &&
+    typeof config?.modified_by === "string" && 
+    typeof config?.modified_at === "string"
 
 const isValidError = (parsedError, errorCode) => 
     parsedError?.detail?.code === errorCode &&
@@ -92,5 +101,30 @@ export async function postBatchInit({
         }
     } else {
         throw unknownMutationOutcome()
+    }
+}
+
+export async function getQboConfig(client_id, forecast_year) {
+    try {
+        const response = await fetch(`${baseURL}/forecast/inputs/qbo/configurations/${client_id}/${forecast_year}`)
+
+        if (response.status !== 200) {
+            throw new Error("Unrecognized status code for fetching QBO config data.")
+        }
+
+        const data = await response.json()
+
+        if (!Array.isArray(data) || !data.every(isValidQboConfig)) {
+            throw new Error("Unrecognized response shape for fetching QBO config data.")
+        }
+
+        return data
+    } catch (err) {
+        throw new ApiError(
+            "refresh",
+            "REFRESH_ERROR",
+            "The QBO config data could not be retrieved. Please refresh again.",
+            { cause: err }
+        )
     }
 }

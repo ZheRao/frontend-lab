@@ -42,7 +42,7 @@ def unit_of_work(db_path: str, timeout: float|None = None):
 
     try:
         yield conn
-        # time.sleep(5)
+        time.sleep(0.4)
         conn.commit()
     except BaseException:
         try:

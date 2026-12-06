@@ -1,28 +1,40 @@
 // features/quo-config/Overview.jsx
 
-import { useState, useRef, useMemo } from 'react'
+import { useState, useRef, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { postBatchInit } from './qboApi.js'
+import { postBatchInit, getQboConfig } from './qboConfigApi.js'
+import { getQboActual } from '../qbo-actual/qboActualApi.js'
 
 import {
-    clients,
-    revisions,
-    cash_flow_categories,
-    forecast_years,
-    sources,
     sample_actuals,
     sample_configs,
     sample_allocations
 } from './sampleData.js'
 
-import { InitModal } from './Modals.jsx'
+import { 
+    InitModal,
+    QboEditModal 
+} from './Modals.jsx'
 
 import CategoryCard from './CategoryCard.jsx'
 
 import { ApiError } from '../../ApiError.js'
 
 import './QboConfig.css'
+
+import { getClients } from '../clients/clientApi.js'
+import { getRevisions } from '../revisions/revisionsApi.js'
+import { getForecastYears } from '../forecast-years/forecastYearsApi.js'
+import { getCFCategory } from '../cash-flow-categories/cashFlowCatApi.js'
+import { getSources } from '../sources/sourcesApi.js'
+
+import { 
+    PendingDialog,
+    SuccessDialog
+} from '../../Dialogs.jsx'
+
+import ErrorDialog from '../../ErrorDialog.jsx'
 
 /* 
 resolved data needs to be
@@ -51,32 +63,53 @@ import { organize_sources_under_category, resolve_actuals, resolve_configs } fro
 
 import { UNKNOWN_ERROR } from '../errors_objs.js'
 
+
+const CATALOG_REFRESH_FAILURE_ERROR = {
+    type: "refresh",
+    code: "REFRESH_ERROR",
+    title: "QBO Configuration System Failed to Initialize",
+    message: "QBO configuration system cannot be initialized because of failing to retrieve data catalogs such as clients' record, sources, cash flow categories, etc. Please try reloading again.",
+    recovery: "refresh-catalog"
+}
+
+const REFRESH_FAILURE_ERROR = {
+    type: "refresh",
+    code: "REFRESH_ERROR",
+    title: "QBO Config Failed to Load",
+    message: "The selected client's QBO actuals, configs, or allocation retrieval failed. Please try reloading again.",
+    recovery: "refresh"
+}
+
+
+
 let render = 0
 
 function Overview() {
-    console.log(++render)
+    // console.log(++render)
     // locks and generation counters
     const requestLock = useRef(false)
     const requestNum = useRef(0)
+    const catalogReadNum = useRef(0)
+    const readNum = useRef(0)
 
     // data states
     const [catalog, setCatalog] = useState({
         status: 'ready',  // 'loading' | 'ready' | 'error'
-        clients: clients,
-        revisions: revisions,
-        cash_flow_categories: cash_flow_categories,
-        forecast_years: forecast_years,
-        sources: sources
+        clients: [],
+        revisions: [],
+        cash_flow_categories: [],
+        forecast_years: [],
+        sources: []
     })
-    // const [qboActuals, setQboActuals] = useState(null) // {client_id, forecast_year, rows}
-    // const [qboConfig, setQboConfig] = useState(null)    // {client_id, forecast_year, rows}
+    const [qboActuals, setQboActuals] = useState(null) // {client_id, forecast_year, rows}
+    const [qboConfig, setQboConfig] = useState(null)    // {client_id, forecast_year, rows}
     const [monthlyAllocation, setMonthlyAllocation] = useState(null)    // {client_id, fiscal_year, source_id, rows}
 
     // system states
     const [sysState, setSysState] = useState('idle')    // 'idle' | 'processing' | 'loading' | 'success'
     const [error, setError] = useState(null)    // {type, code, title, message, recovery}
     const isSysBusy = sysState !== 'idle' || error !== null || catalog.status !== 'ready'
-    const [processingBranch, setProcessingBranch] = useState(null)  // {type, context, client_id, forecast_year} - type: 'qbo-actual' | 'qbo-config' | 'monthly-allocation' | 'init'
+    const [processingBranch, setProcessingBranch] = useState(null)  // {type, context, source_id, cf_category_id} - type: 'qbo-actual' | 'qbo-config' | 'monthly-allocation' | 'init'
 
     // URL context - get URL context + setting up context
     const [searchParams, setSearchParams] = useSearchParams()
@@ -85,17 +118,6 @@ function Overview() {
     const revision_id = searchParams.get("revision") && Number(searchParams.get("revision"))
     const client_year_context = `${client_id}|${forecast_year}`
     const all_context = `${client_year_context}|${revision_id}`
-    // temp
-    const [qboActuals, setQboActuals] = useState({
-        client_id,
-        forecast_year,
-        rows: sample_actuals
-    })
-    const [qboConfig, setQboConfig] = useState({
-        client_id,
-        forecast_year,
-        rows: sample_configs
-    })
     // URL context - determine whether the current URL is valid
     const extract_ids = (list) => (list.map((l) => (l.id)))
     const valid_client_ids = extract_ids(catalog.clients)
@@ -124,10 +146,36 @@ function Overview() {
         url_state === 'valid' && 
         processingBranch !== null && 
         processingBranch.context === all_context
+    
+    // custom hook - catalog fetching, at start of mounting
+    useEffect(() => {
+        const initLoad = async () => {
+            const result = await refreshCatalog()
+            if (result === 'failure') {
+                setError(CATALOG_REFRESH_FAILURE_ERROR)
+            }
+        }
+        initLoad()
+    }, [])
+
+    // custom hook - fetching QBO actual + config + monthly allocation
+    useEffect(() => {
+        if (catalog.status !== 'ready') return // if catalog hasn't been successfully fetched, don't start QBO config system data refresh
+        if (!client_id || !forecast_year) return 
+
+        const load = async () => {
+            const result = await refresh()
+
+            if (result === 'failure') {
+                setError(REFRESH_FAILURE_ERROR)
+            }
+        }
+        load()
+    }, [catalog.status, client_id, forecast_year])
 
     // resolved data
     const clients_keyed = useMemo(() => transformCatalog({
-        catalog: catalog.sources,
+        catalog: catalog.clients,
         col: "id"
     }), [catalog.clients])
     const revisions_keyed_order = useMemo(() => transformCatalog({
@@ -171,6 +219,7 @@ function Overview() {
         })
     }, [
         configsContextMatches,
+        qboConfig,
         resolved_actuals,
         target_revision,
         revisions_keyed_id,
@@ -178,11 +227,16 @@ function Overview() {
     ])
     // console.log("resolved_data: ", resolved_data)
 
-    // for batch init - prepare client
+    // for batch init & edit modals - prepare client
     const client = clients_keyed[String(client_id)]
+    // for batch init - prepare existing sources
     const existing_sources = new Set((qboConfig?.rows ?? []).map(row => row.source_id))
     const available_sources = catalog.sources.filter(s => !existing_sources.has(s.id))
     const available_sources_organized = organize_sources_under_category(available_sources)
+    // for edit modals - prepare revision
+    const revision = revisions_keyed_id[String(revision_id)]
+    // for QBO edit modal - prepare exact data point
+    const qbo_edit_field = processingBranch === null ? undefined : resolved_data?.[processingBranch?.cf_category_id]?.[processingBranch?.source_id]
 
 
     // helpers - update URL
@@ -195,11 +249,8 @@ function Overview() {
         }
         setSearchParams(next)
     }
-    // helpers - find item by column value
-    const find_item_by_col = (obj, col, value) => (obj.filter((o) => (o[col] === value)))
     // helpers - sort object
     const sort_obj_asc = (obj, by) => ([...obj].sort((a, b) => a[by] - b[by]))
-    const sort_obj_desc = (obj, by) => ([...obj].sort((a, b) => b[by] - a[by]))
     
 
     // async functions - runWrite
@@ -219,7 +270,7 @@ function Overview() {
             if (currentRequestNum !== requestNum.current) return 
 
             // refresh the data for actuals and configs
-            const refreshResult = 'success'
+            const refreshResult = await refresh({ part_of_write: true })
             if (currentRequestNum !== requestNum.current) return 
 
             // success
@@ -262,6 +313,93 @@ function Overview() {
         }
     }
 
+    // async funciton - refreshCatalog
+    const refreshCatalog = async () => {
+        const currentReadNum = ++catalogReadNum.current 
+        setCatalog((prev) => ({
+            ...prev,
+            status: 'loading'
+        }))
+
+        try {
+            const [clients, revisions, forecast_years, sources, cash_flow_categories] = await Promise.all([
+                getClients(),
+                getRevisions(),
+                getForecastYears(),
+                getSources(),
+                getCFCategory()
+            ])
+
+            if (currentReadNum === catalogReadNum.current) {
+                setCatalog((prev) => ({
+                    ...prev,
+                    status: 'ready',
+                    clients,
+                    revisions,
+                    forecast_years,
+                    sources,
+                    cash_flow_categories
+                }))
+                return 'success'
+            } else {
+                return 'stale'
+            }
+        } catch (err) {
+            if (currentReadNum === catalogReadNum.current) {
+                setCatalog((prev) => ({
+                    ...prev,
+                    status: 'error'
+                }))
+                return 'failure'
+            } else {
+                return 'stale'
+            }
+        }
+    }
+
+    // async functions - refresh
+    const refresh = async ({ part_of_write = false} = {}) => {
+        const currentRead = ++readNum.current 
+        // reset edit context here
+        // reset draft here if applicable
+        if (!part_of_write){
+            // if it's part of write, the system is already in processing, if not, set system to loading
+            setSysState('loading')
+        }
+
+        try {
+            const [actuals, configs] = await Promise.all([
+                getQboActual(client_id, forecast_year),
+                getQboConfig(client_id, forecast_year)
+            ])
+
+            if (currentRead === readNum.current) {
+                setQboActuals({
+                    client_id,
+                    forecast_year,
+                    rows: actuals
+                })
+                setQboConfig({
+                    client_id,
+                    forecast_year,
+                    rows: configs
+                })
+
+                return 'success'
+            }
+
+            return 'stale'
+        } catch (err) {
+            if (currentRead !== readNum.current) return 'stale'
+            return 'failure'
+        } finally {
+            if (!part_of_write && currentRead === readNum.current) {
+                // if part of write, system state will be set to 'success', so shouldn't set to 'idle'
+                setSysState('idle') // if there's error, system is still in busy mode through error, reset system state itself to idle
+            }
+        }
+    }
+
     // request handler - batch init
     const handleBatchInit = async ({ client_id, forecast_year, source_ids }) => {
         if (sysState != 'idle' || isSysBusy || requestLock.current) return //safeguard against when system is not ready for a mutation
@@ -275,6 +413,16 @@ function Overview() {
             source_ids
         }))
     }
+
+    // selection handler - when edit for actual or config is clicked
+    const handleEditSelectQBO = ({ type, source_id, cf_category_id }) => {
+        setProcessingBranch({
+            type,
+            context: all_context,
+            source_id,
+            cf_category_id
+        })
+    }
     
 
 
@@ -284,7 +432,19 @@ function Overview() {
     return (
        <div>
         {catalog.status !== 'ready' ? (
-            <h2>Preparing catalog data</h2>
+            <div>
+                <PendingDialog
+                    open={catalog.status === 'loading'}
+                    label='Initializing ...'
+                />
+
+                <ErrorDialog
+                    open={error !== null}
+                    title={error?.title}
+                    message={error?.message}
+                    actionLabel={'re-initialize'}
+                />
+            </div>
         ) : (
             <div className="config-page">
                 {/* headers */}
@@ -384,7 +544,10 @@ function Overview() {
                     ) : url_state === 'invalid'? (
                         <p className="workspace__message">This link doesn't match a known client, year, or revision. Choose them again above.</p>
                     ) : sysState === 'loading'? (
-                        <p>Loading dialog</p>
+                        <PendingDialog 
+                            open={sysState === 'loading'}
+                            label='Loading QBO System Data ...'
+                        />
                     ) : (
                         <section className="qbo-config">
                             {/* header and batch init button */}
@@ -398,9 +561,7 @@ function Overview() {
                                         onClick={()=>{
                                             setProcessingBranch({
                                                 type: 'init',
-                                                context: all_context,
-                                                client_id,
-                                                forecast_year
+                                                context: all_context
                                             })
                                         }}
                                     >+ Add sources</button>
@@ -408,31 +569,73 @@ function Overview() {
                             </div>
 
                             {/* expandable category section */}
-                            <CategoryCard
-                                sources_keyed={sources_keyed}
-                                cf_categories_keyed={cf_category_keyed}
-                                resolved_data={resolved_data}
-                                current_revision_id={revision_id}
-                                revisions_keyed_order={revisions_keyed_order}
-                                forecast_year={forecast_year}
-                            />
+                            {Object.keys(resolved_data).length === 0 ? (
+                                <p className="workspace__message">No QBO configured for this year yet.</p>
+                            ): (
+                                <CategoryCard
+                                    sources_keyed={sources_keyed}
+                                    cf_categories_keyed={cf_category_keyed}
+                                    resolved_data={resolved_data}
+                                    current_revision_id={revision_id}
+                                    revisions_keyed_order={revisions_keyed_order}
+                                    forecast_year={forecast_year}
+                                    onFieldSelect={handleEditSelectQBO}
+                                />
+                            )}
                         </section>
                     )}
 
                 </div>
 
                 {/* modals and dialogs */}
-                <InitModal 
-                    open={contextCanOpenEdit && processingBranch.type === 'init'}
-                    onModalClose={()=>setProcessingBranch(null)}
-                    client={client}
-                    forecast_year={forecast_year}
-                    available_sources={available_sources_organized}
-                    sources_keyed={sources_keyed}
-                    categories_keyed={cf_category_keyed}
-                    isBusy={isSysBusy}
-                    onRequestSubmit={handleBatchInit}
+                {contextCanOpenEdit && processingBranch.type === 'init' &&
+                    <InitModal 
+                        open={contextCanOpenEdit && processingBranch.type === 'init'}
+                        onModalClose={()=>setProcessingBranch(null)}
+                        client={client}
+                        forecast_year={forecast_year}
+                        available_sources={available_sources_organized}
+                        sources_keyed={sources_keyed}
+                        categories_keyed={cf_category_keyed}
+                        isBusy={isSysBusy}
+                        onRequestSubmit={handleBatchInit}
+                    />
+                }
+                {contextCanOpenEdit && (processingBranch.type === 'qbo-actual' || processingBranch.type === 'qbo-config') &&
+                    <QboEditModal
+                        open={contextCanOpenEdit && (processingBranch.type === 'qbo-actual' || processingBranch.type === 'qbo-config')}
+                        onModalClose={()=>setProcessingBranch(null)}
+                        client={client}
+                        forecast_year={forecast_year}
+                        revision={revision}
+                        sources_keyed={sources_keyed}
+                        categories_keyed={cf_category_keyed}
+                        revisions_keyed_id={revisions_keyed_id}
+                        isBusy={isSysBusy}
+                        full_data={qbo_edit_field}
+                        processingBranch={processingBranch}
+                    />
+                }
+
+                <PendingDialog 
+                    open={sysState === 'processing'}
+                    label='Processing ...'
                 />
+
+                <SuccessDialog
+                    open={sysState === 'success'}
+                    message='Request Succeeded!'
+                    onDone={()=>setSysState('idle')}
+                    duration={800}
+                />
+
+                <ErrorDialog 
+                    open={error !== null}
+                    title={error?.title}
+                    message={error?.message}
+                    actionLabel={error?.recovery === 'refresh' ? 'Refresh QBO Config Data' : 'Close'}
+                />
+
             </div>
         )}
        </div>
