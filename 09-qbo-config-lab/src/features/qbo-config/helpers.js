@@ -24,7 +24,7 @@ resolved data needs to be
                 id, revision_id, perc_change, current_value, memo, modified_by, modified_at,
                 projected_value,
                 is_inherited: record_revision_order !== current_revision_order,
-                method: 'derived' | 'new'
+                method: 'derived' | 'fixed'
                 history: [{id, ..., projected_value, is_inherited, method}, ...]
             }
         }
@@ -85,7 +85,7 @@ export function resolve_configs({ configs, resolved_actuals, target_revision, re
                     id, revision_id, perc_change, current_value, memo, modified_by, modified_at,
                     projected_value,
                     is_inherited: record_revision_order !== current_revision_order,
-                    method: 'derived' | 'new'
+                    method: 'derived' | 'fixed'
                     history: [{id, ..., projected_value, is_inherited, method}, ...]
                 }
             }
@@ -123,7 +123,7 @@ export function resolve_configs({ configs, resolved_actuals, target_revision, re
             let method
             if (data.current_value !== null) {
                 projected_value = data.current_value
-                method = 'new'
+                method = 'fixed'
             } else {
                 projected_value = (resolved_data[category_id][source_id]["actuals"]?.value ?? 0) * (1 + data.perc_change/100)
                 method = 'derived'
@@ -140,7 +140,7 @@ export function resolve_configs({ configs, resolved_actuals, target_revision, re
                 let projected_value, method
                 if (data.current_value !== null) {
                     projected_value = data.current_value
-                    method = 'new'
+                    method = 'fixed'
                 } else {
                     projected_value = (resolved_data[category_id][source_id]["actuals"]?.value ?? 0) * (1 + data.perc_change/100)
                     method = 'derived'

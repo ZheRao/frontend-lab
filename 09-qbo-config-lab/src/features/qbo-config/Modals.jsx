@@ -7,7 +7,6 @@ import { formatDate, formatValue } from '../helpers'
 export function InitModal({ open, onModalClose, onRequestSubmit, client, forecast_year, available_sources, sources_keyed, categories_keyed, isBusy}) {
     // available_sources is in the shape of { cat: [source_ids], ...}
     // keyed objects will have the shape of { id: {id, name, ...}, ...}
-    console.log("client: ", client)
     const dialogRef = useRef(null)
 
     useEffect(() => {
@@ -175,7 +174,13 @@ export function QboEditModal({ open, onModalClose, onRequestSubmit, client, fore
     
     const record_revision = data?.revision_id && revisions_keyed_id[data.revision_id]
 
-    const [draft, setDraft] = useState({ value: '', memo: null })
+    const [draft, setDraft] = useState({ 
+        branch: '',
+        mode: null,
+        value: '', 
+        memo: null 
+    })
+    console.log("draft: ", draft)
 
     return (
         <dialog ref={dialogRef} onClose={onModalClose}  className="dialog dialog--xwide">
@@ -211,6 +216,12 @@ export function QboEditModal({ open, onModalClose, onRequestSubmit, client, fore
                     <span className="field-dialog__current-label">Current value</span>
                     <span className="field-dialog__current-value">
                         {data && (actual_branch ? `$${formatValue(data.value)}` : `$${formatValue(data.projected_value)}`)}
+                        {/* reference: derived (by how much) or fixed */}
+                        {data?.method && (
+                            <span className="value-field__badge">
+                                {data.method === 'derived' ? `Derived · +${data.perc_change}%` : 'Fixed · new'}
+                            </span>
+                        )}
                     </span>
 
                     {/* inheritance if applicable */}
@@ -238,11 +249,144 @@ export function QboEditModal({ open, onModalClose, onRequestSubmit, client, fore
 
                 {/* editing field */}
                 {actual_branch ? (
-                    <p>actual branch</p>
+                    // actual branch
+                    <>
+                        {/* value */}
+                        <label className="field">
+                            <span>
+                                New Prior Actual Value <span className="field-dialog__unit-hint">($)</span>
+                            </span>
+
+                            <input 
+                                className="input"
+                                inputMode="decimal"
+                                value={draft.value}
+                                disabled={isBusy}
+                                onChange={event => setDraft((prev) => ({...prev, value:event.target.value, branch: 'actual'}))}
+                            />
+                        </label>
+                    </>
                 ) : (
-                    <p>config branch with mode switch between derived vs. fixed value</p>
+                    // config branch
+                    <>
+                        {/* value - conditional on mode - switch by button */}
+                        <div className='field'>
+                            {/* projection method */}
+                            <h4 className="qbo-source__name">Projection method</h4>
+                            <div className="source-group__actions" role="group">
+                                <button 
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => setDraft(prev => ({...prev, branch: 'config', mode: 'derived', value: ''}))}
+                                    disabled={draft?.mode === 'derived'}
+                                >
+                                    Derived
+                                </button>
+                                <button 
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => setDraft(prev => ({...prev, branch: 'config', mode:'fixed', value: ''}))}
+                                    disabled={draft?.mode === 'fixed'}
+                                >
+                                        New
+                                    </button>
+                            </div>
+
+                            {/* capturing actual value */}
+                            {draft.mode !== null ? (
+                                <label className="field">
+                                    {draft.mode === 'derived' ? (
+                                        <span>
+                                            New percentage adjustments from prior year actual <span className="field-dialog__unit-hint">(%)</span>
+                                        </span>
+                                    ) : (
+                                        <span>
+                                            New projeted value <span className="field-dialog__unit-hint">($)</span>
+                                        </span>
+                                    )}
+
+                                    <input 
+                                        className="input"
+                                        inputMode="decimal"
+                                        value={draft.value}
+                                        disabled={isBusy}
+                                        onChange={event => setDraft(prev => ({...prev, value: event.target.value}))}
+                                    />
+                                </label>
+                            ) : (
+                                <p className="workspace__message">Select a projection mode to begin.</p>
+                            )}
+                        </div>
+                    </>
                 )}
+
+                {/* memo */}
+                <label className="field">
+                    Memo (optional)
+                    <textarea 
+                        className="input"
+                        rows={2}
+                        value={draft?.memo ?? ''}
+                        disabled={isBusy}
+                        onChange={event => setDraft(prev => ({...prev, memo: event.target.value}))}
+                    />
+                </label>
+
+                {/* action buttons */}
+                <div className="actions">
+                    <button type="button" className="btn btn-secondary" onClick={onModalClose} disabled={isBusy}>
+                        Cancel 
+                    </button>
+                    <button type="submit" className="btn btn-primary" disabled={isBusy}>
+                        Save
+                    </button>
+                </div>
             </form>
+
+            {/* history */}
+            <section className="field-dialog__history" aria-labelledby='history-title'>
+                <h4 id="history-title" className="field-dialog__history--title">
+                    {!actual_branch ? `History in Rev ${revision.revision_order}` : 'History'}
+                </h4>
+
+                {data && data.history.length !== 0 ? (
+                    <ol className="history-list">
+                        {data.history.map((record, index) => (
+                            <li key={record.id} className="history-entry">
+                                <div className="history-entry__top">
+                                    {/* condition display by branch/mode, mode separated by badge */}
+                                    <span className="history-entry__value">
+                                        {actual_branch ? (
+                                            <>
+                                                <span>{formatValue(record?.value)}</span>
+                                                <span className="value-field__unit">($)</span>
+                                            </>
+                                        ) :  (
+                                            <>
+                                                <span>{formatValue(record?.projected_value)}</span>
+                                                <span className="value-field__unit">($)</span>
+                                                <span className="value-field__badge">
+                                                    {record.method === 'derived' ? `Derived · +${record.perc_change}%` : 'Fixed · new'}
+                                                </span>
+
+                                            </>
+                                        )}
+                                        {index === 0 && <span className="history-entry__badge">Current</span>}
+                                    </span>
+                                    <span className="history-entry__meta">
+                                        {formatDate(record.modified_at)} · {record.modified_by}
+                                    </span>
+                                </div>
+                                <p className={record.memo ? "history-entry__memo" : "history-entry__memo history-entry__memo--empty"}>
+                                    {record.memo ?? "No memo"}
+                                </p>
+                            </li>
+                        ))}
+                    </ol>   
+                ) : (
+                    <p className="field-dialog__empty">No edits in Rev {revision.revision_order}</p>
+                )}
+            </section>
         </dialog>
     )
 
