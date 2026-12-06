@@ -83,7 +83,7 @@ export async function postBatchInit({
         } else if (Array.isArray(data?.detail)) {
             throw new ApiError(
                 "non-retryable",
-                "INVALID_VALUE",
+                "REQUEST_VALIDATION",
                 "One of client_id, forecast_year, source_ids has been rejected by the backend, please contact the admin with the exact scenario you are working with."
             )
         } else {
@@ -126,5 +126,76 @@ export async function getQboConfig(client_id, forecast_year) {
             "The QBO config data could not be retrieved. Please refresh again.",
             { cause: err }
         )
+    }
+}
+
+export async function postQboConfig({ client_id, forecast_year, source_id, revision_id, perc_change, current_value, memo }) {
+    let response 
+    let data 
+    try {
+        response = await fetch(
+            `${baseURL}/forecast/inputs/qbo/configurations`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({client_id, forecast_year, source_id, revision_id, perc_change, current_value, memo})
+            }
+        )
+
+        data = await response.json()
+
+    } catch (err) {
+        throw unknownMutationOutcome(err)   // either failed to talk to the backend or unable to retrieve response from backend
+    }
+
+    if (response.status === 201) {
+        if (isValidQboConfig(data)) {
+            return data
+        } else {
+            throw unknownMutationOutcome()  // unrecognized JSON response
+        }
+    } else if (response.status === 503) {
+        if (isValidError(data, "SERVICE_BUSY")) {
+            throw new ApiError(
+                "non-retryable",
+                "SERVICE_BUSY",
+                data.detail.message
+            )
+        } else {
+            throw unknownMutationOutcome()
+        }
+    } else if (response.status === 422) {
+        if (isValidError(data, "INVALID_REFERENCE")) {
+            throw new ApiError(
+                "non-retryable",
+                "INVALID_REFERENCE",
+                data.detail.message
+            )
+        } else if (isValidError(data, "EXCLUSIVITY_VIOLATION")) {
+            throw new ApiError(
+                "non-retryable",
+                "EXCLUSIVITY_VIOLATION",
+                data.detail.message
+            )
+        } else if (isValidError(data, "INVALID_PERC")) {
+            throw new ApiError(
+                "non-retryable",
+                "INVALID_PERC",
+                data.detail.message
+            )
+        } else if (Array.isArray(data?.detail)) {
+            // FastAPI's own validation: missing field or wrong type, list-shaped detail
+            throw new ApiError(
+                "non-retryable",
+                "REQUEST_VALIDATION",
+                "The request was rejected before processing: a field is missing or has the wrong type. Please contact the admin with the exact steps you took."
+            )
+        } else {
+            throw unknownMutationOutcome()
+        }
+    } else {
+        throw unknownMutationOutcome()  // any other status: outcome unknown
     }
 }

@@ -151,15 +151,14 @@ export function InitModal({ open, onModalClose, onRequestSubmit, client, forecas
 
 }
 
-export function QboEditModal({ open, onModalClose, onRequestSubmit, client, forecast_year, revision, full_data, revisions_keyed_id, 
-    processingBranch, sources_keyed, categories_keyed, isBusy}) {
+export function QboEditModal({ open, onModalClose, onRequestSubmit, client, forecast_year, revision, full_data, revisions_keyed_id, processingBranch, sources_keyed, categories_keyed, isBusy}) {
 
     // data shape: inners of {cat_id: {source_id: {actuals/configs: data}} }
     // editContextQbo: {branch_type, source_id, cf_category_id}
 
     const actual_branch = processingBranch.type === 'qbo-actual'
     
-    const data = actual_branch ? full_data.actuals : full_data.configs
+    const data = actual_branch ? full_data?.actuals : full_data?.configs
 
     const dialogRef = useRef(null)
 
@@ -180,7 +179,6 @@ export function QboEditModal({ open, onModalClose, onRequestSubmit, client, fore
         value: '', 
         memo: null 
     })
-    console.log("draft: ", draft)
 
     return (
         <dialog ref={dialogRef} onClose={onModalClose}  className="dialog dialog--xwide">
@@ -188,7 +186,14 @@ export function QboEditModal({ open, onModalClose, onRequestSubmit, client, fore
                 className="dialog-body"
                 onSubmit={ event => {
                     event.preventDefault()
-                    // actually submitting request
+                    // draft, client_id, forecast_year, source_id, revision_id,
+                    onRequestSubmit({
+                        draft,
+                        client_id: Number(client.id),
+                        forecast_year,
+                        source_id: processingBranch.source_id,
+                        revision_id: Number(revision.id)
+                    })
                 }}
             >
                 {/* title and meta data: source name, category, prior vs. current, client ... */}
@@ -240,7 +245,7 @@ export function QboEditModal({ open, onModalClose, onRequestSubmit, client, fore
                             </span>
                         )
                     ) : (
-                        <span className="field-dialog__status">Revision not available</span>
+                        <span className="field-dialog__status">Applies to all revisions</span>
                     )}
 
                     {/* memo */}
@@ -345,7 +350,7 @@ export function QboEditModal({ open, onModalClose, onRequestSubmit, client, fore
 
             {/* history */}
             <section className="field-dialog__history" aria-labelledby='history-title'>
-                <h4 id="history-title" className="field-dialog__history--title">
+                <h4 id="history-title" className="field-dialog__history-title">
                     {!actual_branch ? `History in Rev ${revision.revision_order}` : 'History'}
                 </h4>
 
@@ -358,13 +363,11 @@ export function QboEditModal({ open, onModalClose, onRequestSubmit, client, fore
                                     <span className="history-entry__value">
                                         {actual_branch ? (
                                             <>
-                                                <span>{formatValue(record?.value)}</span>
-                                                <span className="value-field__unit">($)</span>
+                                                <span>{`$${formatValue(record?.value)}`}</span>
                                             </>
                                         ) :  (
                                             <>
-                                                <span>{formatValue(record?.projected_value)}</span>
-                                                <span className="value-field__unit">($)</span>
+                                                <span>{`$${formatValue(record?.projected_value)}`}</span>
                                                 <span className="value-field__badge">
                                                     {record.method === 'derived' ? `Derived · +${record.perc_change}%` : 'Fixed · new'}
                                                 </span>

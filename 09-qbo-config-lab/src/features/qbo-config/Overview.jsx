@@ -3,14 +3,9 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { postBatchInit, getQboConfig } from './qboConfigApi.js'
-import { getQboActual } from '../qbo-actual/qboActualApi.js'
+import { postBatchInit, getQboConfig, postQboConfig } from './qboConfigApi.js'
+import { getQboActual, postQboActual } from '../qbo-actual/qboActualApi.js'
 
-import {
-    sample_actuals,
-    sample_configs,
-    sample_allocations
-} from './sampleData.js'
 
 import { 
     InitModal,
@@ -402,7 +397,7 @@ function Overview() {
 
     // request handler - batch init
     const handleBatchInit = async ({ client_id, forecast_year, source_ids }) => {
-        if (sysState != 'idle' || isSysBusy || requestLock.current) return //safeguard against when system is not ready for a mutation
+        if (sysState !== 'idle' || isSysBusy || requestLock.current) return //safeguard against when system is not ready for a mutation
 
         // context safeguard
         if (processingBranch?.type !== 'init' || processingBranch.context !== all_context) return 
@@ -422,6 +417,93 @@ function Overview() {
             source_id,
             cf_category_id
         })
+    }
+
+    // request handler - QBO actuals and configs append
+    const handleEditSubmitQBO = async ({ draft, client_id, forecast_year, source_id, revision_id }) => {
+        // draft shape: {branch, mode, value, memo}, branch: 'actual' | 'config'; mode: null | 'derived' | 'fixed'
+        if (sysState !== 'idle' || isSysBusy || requestLock.current) return 
+        if ((processingBranch.type !== 'qbo-actual' && processingBranch.type !== 'qbo-config') || processingBranch.context != all_context) return 
+
+        const value = draft?.value 
+        const memo = draft?.memo
+
+        // validate 'value' input
+        if (value.trim() === '') {
+            setError({
+                type: "validation", 
+                title: "Invalid Value", 
+                code: "INVALID_VALUE",
+                message: "Value cannot be missing or consist entirely of whitespace",
+                recovery: "return-to-edit"
+            })
+            return
+        }
+
+        const value_converted = Number(value)
+
+        if (!Number.isFinite(value_converted)) {
+            setError({
+                type: "validation", 
+                title: "Invalid Value", 
+                code: "INVALID_VALUE",
+                message: "Value must be numeric",
+                recovery: "return-to-edit"
+            })
+            return
+        }
+
+        if (draft.branch === 'config' && draft.mode === 'derived' && (value_converted < 0)) {
+            setError({
+                type: "validation", 
+                title: "Invalid Value", 
+                code: "INVALID_VALUE",
+                message: "Percentage must be > 0 (%)",
+                recovery: "return-to-edit"
+            })
+            return
+        }
+
+        if (draft.branch === 'actual') {
+            await runWrite(() => postQboActual({
+                client_id,
+                forecast_year,
+                source_id,
+                value: value_converted,
+                memo
+            }))
+        } else if (draft.branch === 'fixed') {
+            if (draft.mode === 'derived') {
+                await runWrite(() => postQboConfig({
+                    client_id,
+                    forecast_year,
+                    source_id,
+                    revision_id,
+                    perc_change: value_converted,
+                    current_value: null,
+                    memo
+                }))
+            } else {
+                await runWrite(() => postQboConfig({
+                    client_id,
+                    forecast_year,
+                    source_id,
+                    revision_id,
+                    perc_change: null,
+                    current_value: value_converted,
+                    memo
+                }))
+            }
+        } else {
+            setError({
+                type: "validation", 
+                title: "Invalid Input", 
+                code: "INVALID_INPUT",
+                message: `Draft should contain 'fixed' or 'actual' branch, got ${draft?.branch}`,
+                recovery: "return-to-edit"
+            })
+            return
+        }
     }
     
 
@@ -614,6 +696,7 @@ function Overview() {
                         isBusy={isSysBusy}
                         full_data={qbo_edit_field}
                         processingBranch={processingBranch}
+                        onRequestSubmit={handleEditSubmitQBO}
                     />
                 }
 

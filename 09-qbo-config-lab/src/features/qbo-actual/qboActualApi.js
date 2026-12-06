@@ -38,3 +38,64 @@ export async function getQboActual(client_id, forecast_year){
         )
     }
 }
+
+export async function postQboActual({ client_id, forecast_year, source_id, value, memo }) {
+    const fiscal_year = forecast_year-1   // the same conversion getQboActual uses
+
+    let response 
+    let data 
+    try {
+        response = await fetch(
+            `${baseURL}/actuals/qbo`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({client_id, fiscal_year, source_id, value, memo})
+            }
+        )
+
+        data = await response.json()
+
+    } catch (err) {
+        throw unknownMutationOutcome(err)   // either failed to talk to the backend or unable to retrieve response from backend
+    }
+
+    if (response.status === 201) {
+        if (isValidQboActual(data)) {
+            return data
+        } else {
+            throw unknownMutationOutcome()  // unrecognized JSON response
+        }
+    } else if (response.status === 503) {
+        if (isValidError(data, "SERVICE_BUSY")) {
+            throw new ApiError(
+                "non-retryable",
+                "SERVICE_BUSY",
+                data.detail.message
+            )
+        } else {
+            throw unknownMutationOutcome()
+        }
+    } else if (response.status === 422) {
+        if (isValidError(data, "INVALID_REFERENCE")) {
+            throw new ApiError(
+                "non-retryable",
+                "INVALID_REFERENCE",
+                data.detail.message
+            )
+        } else if (Array.isArray(data?.detail)) {
+            // FastAPI's own validation: missing field or wrong type, list-shaped detail
+            throw new ApiError(
+                "non-retryable",
+                "REQUEST_VALIDATION",
+                "The request was rejected before processing: a field is missing or has the wrong type. Please contact the admin with the exact steps you took."
+            )
+        } else {
+            throw unknownMutationOutcome()
+        }
+    } else {
+        throw unknownMutationOutcome()  // any other status: outcome unknown
+    }
+}
