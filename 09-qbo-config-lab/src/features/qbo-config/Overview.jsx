@@ -58,7 +58,6 @@ import { organize_sources_under_category, resolve_actuals, resolve_configs } fro
 
 import { UNKNOWN_ERROR } from '../errors_objs.js'
 
-const KNOWN_RECOVERIES = ['refresh', 'return-to-edit', 'refresh-catalog']
 
 const CATALOG_REFRESH_FAILURE_ERROR = {
     type: "refresh",
@@ -90,7 +89,7 @@ function Overview() {
 
     // data states
     const [catalog, setCatalog] = useState({
-        status: 'ready',  // 'loading' | 'ready' | 'error'
+        status: 'loading',  // 'loading' | 'ready' | 'error'
         clients: [],
         revisions: [],
         cash_flow_categories: [],
@@ -104,7 +103,6 @@ function Overview() {
     // system states
     const [sysState, setSysState] = useState('idle')    // 'idle' | 'processing' | 'loading' | 'success'
     const [error, setError] = useState(null)    // {type, code, title, message, recovery}
-    const recovery = KNOWN_RECOVERIES.includes(error?.recovery) ? error.recovery : 'refresh'
     const isSysBusy = sysState !== 'idle' || error !== null || catalog.status !== 'ready'
     const [processingBranch, setProcessingBranch] = useState(null)  // {type, context, source_id, cf_category_id} - type: 'qbo-actual' | 'qbo-config' | 'monthly-allocation' | 'init'
 
@@ -169,6 +167,16 @@ function Overview() {
         }
         load()
     }, [catalog.status, client_id, forecast_year])
+
+    //  custom hook - disable 'Esc' while system busy
+    useEffect(()=>{
+        if (!isSysBusy) return 
+        const blockEscape = (event) => {
+            if (event.key==='Escape') event.preventDefault()
+        }
+        document.addEventListener('keydown', blockEscape, true)
+        return () => document.removeEventListener('keydown', blockEscape, true)
+    }, [isSysBusy])
 
     // resolved data
     const clients_keyed = useMemo(() => transformCatalog({
@@ -297,7 +305,7 @@ function Overview() {
                     code: err.code,
                     title: "Request Rejected",
                     message: err.message,
-                    recovery: "return-to-edit"
+                    recovery: err.code !== 'EXCLUSIVITY_VIOLATION' ? 'return-to-edit' : 'refresh'
                 })
             } else {
                 setError(UNKNOWN_ERROR)
@@ -356,6 +364,7 @@ function Overview() {
 
     // async functions - refresh
     const refresh = async ({ part_of_write = false} = {}) => {
+        if (url_state !== 'valid') return   // guard against invalid url state change after error pops up
         const currentRead = ++readNum.current 
         // reset edit context here
         // reset draft here if applicable
@@ -460,7 +469,7 @@ function Overview() {
                 type: "validation", 
                 title: "Invalid Value", 
                 code: "INVALID_VALUE",
-                message: "Percentage must be > 0 (%)",
+                message: "Percentage must be >= 0 (%)",
                 recovery: "return-to-edit"
             })
             return
@@ -501,7 +510,7 @@ function Overview() {
                 type: "validation", 
                 title: "Invalid Input", 
                 code: "INVALID_INPUT",
-                message: `Draft should contain 'fixed' or 'actual' branch, got ${draft?.branch}`,
+                message: `Draft should contain 'config' or 'actual' branch, got ${draft?.branch}`,
                 recovery: "return-to-edit"
             })
             return
@@ -511,20 +520,10 @@ function Overview() {
     // error handler
     const handleErrorRecovery = async () => {
         if (error === null) return 
-
-        if (recovery !== error.recovery) {
-            setError({
-                type: "unknown",
-                code: "UNKNOWN",
-                title: "Unknown Error Occurred",
-                message: `An error without valid recovery option has occurred, please contact system admin with this error code: ${error.code}`,
-                recovery: "refresh"
-            })
-            return 
-        }
-
+        const recovery = error.recovery
         // close error dialog 
         setError(null)
+        if (recovery !== 'return-to-edit') setProcessingBranch(null)
 
         // execute appropriate recovery mechanics
         if (recovery === 'refresh') {
@@ -561,6 +560,7 @@ function Overview() {
                     title={error?.title}
                     message={error?.message}
                     actionLabel={'re-initialize'}
+                    onAction={handleErrorRecovery}
                 />
             </div>
         ) : (
@@ -753,6 +753,7 @@ function Overview() {
                     title={error?.title}
                     message={error?.message}
                     actionLabel={error?.recovery === 'refresh' ? 'Refresh QBO Config Data' : 'Close'}
+                    onAction={handleErrorRecovery}
                 />
 
             </div>

@@ -46,16 +46,16 @@ function CategoryCard ({ sources_keyed, cf_categories_keyed, resolved_data, curr
                                                 fiscal_year={forecast_year-1}
                                                 actual={data["actuals"]}
                                                 readOnly={!isRev1}
-                                                s_id={s_id}
-                                                cat_id={cat_id}
+                                                s_id={Number(s_id)}
+                                                cat_id={Number(cat_id)}
                                                 onSelect={onFieldSelect}
                                             />
                                             {/* current year projects */}
                                             <ConfigField
                                                 forecast_year={forecast_year}
                                                 config={data["configs"]}
-                                                s_id={s_id}
-                                                cat_id={cat_id}
+                                                s_id={Number(s_id)}
+                                                cat_id={Number(cat_id)}
                                                 onSelect={onFieldSelect}
                                             />
                                         </div>
