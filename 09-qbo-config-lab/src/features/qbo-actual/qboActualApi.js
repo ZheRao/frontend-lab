@@ -3,6 +3,8 @@
 import { unknownMutationOutcome, ApiError } from "../../ApiError"
 import { baseURL } from "../config"
 
+import { isValidError } from "../helpers"
+
 const isValidQboActual = (actual) => 
     Number.isInteger(actual?.id) && 
     Number.isInteger(actual?.client_id) && 

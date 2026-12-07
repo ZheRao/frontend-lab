@@ -41,3 +41,7 @@ export function formatValue(value) {
         maximumFractionDigits: decimals,
     }).format(value)
 }
+
+export const isValidError = (parsedError, errorCode) => 
+    parsedError?.detail?.code === errorCode &&
+    typeof parsedError?.detail?.message === "string"

@@ -3,6 +3,8 @@
 import { unknownMutationOutcome, ApiError } from "../../ApiError"
 import { baseURL } from "../config"
 
+import { isValidError } from "../helpers"
+
 
 const isValidQboConfig = (config) => 
     Number.isInteger(config?.id) && 
@@ -13,9 +15,6 @@ const isValidQboConfig = (config) =>
     typeof config?.modified_by === "string" && 
     typeof config?.modified_at === "string"
 
-const isValidError = (parsedError, errorCode) => 
-    parsedError?.detail?.code === errorCode &&
-    typeof parsedError?.detail?.message === "string"
 
 
 

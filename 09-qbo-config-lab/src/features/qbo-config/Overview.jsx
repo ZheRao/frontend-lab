@@ -58,6 +58,7 @@ import { organize_sources_under_category, resolve_actuals, resolve_configs } fro
 
 import { UNKNOWN_ERROR } from '../errors_objs.js'
 
+const KNOWN_RECOVERIES = ['refresh', 'return-to-edit', 'refresh-catalog']
 
 const CATALOG_REFRESH_FAILURE_ERROR = {
     type: "refresh",
@@ -103,6 +104,7 @@ function Overview() {
     // system states
     const [sysState, setSysState] = useState('idle')    // 'idle' | 'processing' | 'loading' | 'success'
     const [error, setError] = useState(null)    // {type, code, title, message, recovery}
+    const recovery = KNOWN_RECOVERIES.includes(error?.recovery) ? error.recovery : 'refresh'
     const isSysBusy = sysState !== 'idle' || error !== null || catalog.status !== 'ready'
     const [processingBranch, setProcessingBranch] = useState(null)  // {type, context, source_id, cf_category_id} - type: 'qbo-actual' | 'qbo-config' | 'monthly-allocation' | 'init'
 
@@ -470,9 +472,9 @@ function Overview() {
                 forecast_year,
                 source_id,
                 value: value_converted,
-                memo
+                memo: memo?.trim() || null
             }))
-        } else if (draft.branch === 'fixed') {
+        } else if (draft.branch === 'config') {
             if (draft.mode === 'derived') {
                 await runWrite(() => postQboConfig({
                     client_id,
@@ -481,7 +483,7 @@ function Overview() {
                     revision_id,
                     perc_change: value_converted,
                     current_value: null,
-                    memo
+                    memo: memo?.trim() || null
                 }))
             } else {
                 await runWrite(() => postQboConfig({
@@ -491,7 +493,7 @@ function Overview() {
                     revision_id,
                     perc_change: null,
                     current_value: value_converted,
-                    memo
+                    memo: memo?.trim() || null
                 }))
             }
         } else {
@@ -503,6 +505,40 @@ function Overview() {
                 recovery: "return-to-edit"
             })
             return
+        }
+    }
+
+    // error handler
+    const handleErrorRecovery = async () => {
+        if (error === null) return 
+
+        if (recovery !== error.recovery) {
+            setError({
+                type: "unknown",
+                code: "UNKNOWN",
+                title: "Unknown Error Occurred",
+                message: `An error without valid recovery option has occurred, please contact system admin with this error code: ${error.code}`,
+                recovery: "refresh"
+            })
+            return 
+        }
+
+        // close error dialog 
+        setError(null)
+
+        // execute appropriate recovery mechanics
+        if (recovery === 'refresh') {
+            const result = await refresh()
+
+            if (result === 'failure') {
+                setError(REFRESH_FAILURE_ERROR)
+            }
+        } else if (recovery === 'refresh-catalog') {
+            const result = await refreshCatalog()
+
+            if (result === 'failure') {
+                setError(CATALOG_REFRESH_FAILURE_ERROR)
+            }
         }
     }
     
