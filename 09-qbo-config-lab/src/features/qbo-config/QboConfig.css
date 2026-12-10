@@ -439,3 +439,175 @@
   line-height: 1.45;
   color: var(--text-faint);
 }
+
+/* =========================================================
+   Append to QboConfig.css — allocation edit dialog
+   ========================================================= */
+
+.alloc-edit__current {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+/* Even: a recessed explanation panel */
+.alloc-edit__panel {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.alloc-edit__panel-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+/* Spread: 12 month toggles */
+.alloc-edit__months {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.alloc-edit__month {
+  padding: 10px 0;
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.alloc-edit__month:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.alloc-edit__month--on {
+  color: var(--text-on-light);
+  background: var(--light);
+  border-color: var(--light);
+}
+
+.alloc-edit__month:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.alloc-edit__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.alloc-edit__summary > div {
+  display: grid;
+  gap: 4px;
+}
+
+.alloc-edit__summary-value {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Manual: 12 inputs, three per row */
+.alloc-edit__manual {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+/* Running total */
+.alloc-edit__total {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.alloc-edit__total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.alloc-edit__total-value {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.alloc-edit__bar {
+  height: 6px;
+  background: var(--surface-button);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.alloc-edit__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.alloc-edit__total-status {
+  font-size: var(--fs-sm);
+}
+
+/* status colours: red for under or over, green for complete */
+.alloc-edit__total--complete .alloc-edit__total-value,
+.alloc-edit__total--complete .alloc-edit__total-status { color: var(--success); }
+.alloc-edit__total--complete .alloc-edit__bar > span { background: var(--success); }
+
+.alloc-edit__total--under .alloc-edit__total-value,
+.alloc-edit__total--under .alloc-edit__total-status,
+.alloc-edit__total--over .alloc-edit__total-value,
+.alloc-edit__total--over .alloc-edit__total-status { color: var(--danger); }
+.alloc-edit__total--under .alloc-edit__bar > span,
+.alloc-edit__total--over .alloc-edit__bar > span { background: var(--danger); }
+
+/* Replace-on-save line, right above the buttons */
+.alloc-edit__warning {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .alloc-edit__months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .alloc-edit__manual {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* footer: lock note on the left, buttons on the right */
+.alloc-view__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.alloc-view__footer .actions {
+  margin-left: auto;          /* stays right even when there's no lock note */
+}
+
+.alloc-view__lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}

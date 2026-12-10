@@ -35,7 +35,7 @@ function CategoryCard ({ sources_keyed, cf_categories_keyed, resolved_data, curr
                                             {
                                                 <button type="button" className="qbo-source__allocation" 
                                                     onClick={()=>handleViewAllocation({
-                                                        source_id: s_id,
+                                                        source_id: Number(s_id),
                                                         projected_value: data?.["configs"]?.projected_value
                                                     })}
                                                 >

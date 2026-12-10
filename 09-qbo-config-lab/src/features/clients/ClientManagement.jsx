@@ -402,7 +402,7 @@ function ClientManagement() {
         open={request==='succeeded'}
         message="Request Succeeded!"
         onDone={()=>setRequest('idle')}
-        duration={1000}
+        duration={500}
       />
 
       <ErrorDialog

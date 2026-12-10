@@ -632,7 +632,7 @@ function Overview() {
                         open={sysState === 'success'}
                         message='Request Succeeded!'
                         onDone={()=>setSysState('idle')}
-                        duration={1000}
+                        duration={500}
                     />
 
                     <ErrorDialog

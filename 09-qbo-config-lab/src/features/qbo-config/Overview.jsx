@@ -11,8 +11,11 @@ import { getMonthlyAllocation, putMonthlyAllocation } from '../monthly-allocatio
 import { 
     InitModal,
     QboEditModal,
-    AllocationViewModal
+    AllocationViewModal,
+    AllocationEditModal
 } from './Modals.jsx'
+
+import { buildAllocationPayload } from './helpers.js'
 
 import CategoryCard from './CategoryCard.jsx'
 
@@ -156,7 +159,7 @@ function Overview() {
         processingBranch.context === all_context
     // URL context - determine whether the context for monthly allocation matches with the current context
     const allocationContextMatches = 
-        url_state === 'valie' && 
+        url_state === 'valid' && 
         monthlyAllocation?.client_id === client_id && 
         monthlyAllocation?.forecast_year === forecast_year && 
         monthlyAllocation?.source_id === processingBranch?.source_id
@@ -495,6 +498,34 @@ function Overview() {
 
     }
 
+    // request handler - monthly allocation modification
+    const handleAllocationSubmit = async ({ draft, source_id }) => {
+        if (sysState !== 'idle' || isSysBusy || requestLock.current) return
+        if (processingBranch?.type !== 'monthly-allocation' || processingBranch.mode !== 'edit' || processingBranch.context !== all_context) return
+        if (revision?.revision_order !== 1) return      // schedules are editable in revision 1 only
+
+        const payload = buildAllocationPayload(draft)
+        if (payload.error) {
+            setError({
+                type: "validation",
+                title: "Invalid Allocation",
+                code: "INVALID_ALLOCATION",
+                message: payload.error,
+                recovery: "return-to-edit"
+            })
+            return
+        }
+
+        // on success runWrite clears processingBranch: the allocation session closes
+        await runWrite(() => putMonthlyAllocation({
+            client_id,
+            forecast_year,
+            source_id,
+            month_ids: payload.month_ids,
+            percs: payload.percs
+        }))
+    }
+
     // request handler - QBO actuals and configs append
     const handleEditSubmitQBO = async ({ draft, client_id, forecast_year, source_id, revision_id }) => {
         // draft shape: {branch, mode, value, memo}, branch: 'actual' | 'config'; mode: null | 'derived' | 'fixed'
@@ -812,7 +843,19 @@ function Overview() {
                         />
 
                     ) : (
-                        <p>edit monthly schedule</p>
+                        <AllocationEditModal
+                            open={contextCanOpenEdit && processingBranch.type === 'monthly-allocation' && processingBranch.mode === 'edit'}
+                            onCancel={() => setProcessingBranch(prev => ({ ...prev, mode: 'view' }))}
+                            onRequestSubmit={handleAllocationSubmit}
+                            client={client}
+                            forecast_year={forecast_year}
+                            revision={revision}
+                            data={allocationContextMatches ? monthlyAllocation.rows : undefined}
+                            projected_value={processingBranch.projected_value}
+                            processingBranch={processingBranch}
+                            sources_keyed={sources_keyed}
+                            isBusy={isSysBusy}
+                        />
                     )
                 )}
 
@@ -829,7 +872,7 @@ function Overview() {
                     open={sysState === 'success'}
                     message='Request Succeeded!'
                     onDone={()=>setSysState('idle')}
-                    duration={800}
+                    duration={500}
                 />
 
                 <ErrorDialog 

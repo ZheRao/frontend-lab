@@ -1,10 +1,16 @@
 // features/qbo-config/Modals.jsx
 
 import { useRef, useEffect, useState } from 'react'
-
+import { Lock } from 'lucide-react'
 import { formatDate, formatValue } from '../helpers'
 
-import { MONTHS, ALLOCATION_EPSILON, allocationModeClassifier } from './helpers'
+import { 
+    MONTHS,
+    allocationModeClassifier,
+    initialAllocationDraft,
+    manualTotal,
+    allocationStatus
+} from './helpers'
 
 export function InitModal({ open, onModalClose, onRequestSubmit, client, forecast_year, available_sources, sources_keyed, categories_keyed, isBusy}) {
     // available_sources is in the shape of { cat: [source_ids], ...}
@@ -512,17 +518,218 @@ export function AllocationViewModal({ open, onModalClose, onEdit, client, foreca
                 </p>
 
                 {/* actions */}
-                <div className="actions">
-                    <button type="button" className="btn btn-secondary" onClick={onModalClose}>
-                        Close
-                    </button>
-                    {isRev1 && (
-                        <button type="button" className="btn btn-primary" onClick={onEdit} disabled={isBusy}>
-                            Edit
-                        </button>
+                <div className="alloc-view__footer">
+                    {!isRev1 && (
+                        <span className="alloc-view__lock">
+                            <Lock size={14} aria-hidden="true" />
+                            Editable in Rev 1 only
+                        </span>
                     )}
+                    <div className="actions">
+                        <button type="button" className="btn btn-secondary" onClick={onModalClose}>
+                            Close
+                        </button>
+                        {isRev1 && (
+                            <button type="button" className="btn btn-primary" onClick={onEdit} disabled={isBusy}>
+                                Edit
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
+        </dialog>
+    )
+}
+
+const ALLOCATION_MODES = [
+    { key: 'even', label: 'Even' },
+    { key: 'spread', label: 'Spread' },
+    { key: 'manual', label: 'Manual' },
+]
+
+const STATUS_TEXT = {
+    under: 'Under-allocated',
+    complete: 'Fully allocated',
+    over: 'Over-allocated',
+}
+
+// One line describing the stored schedule, for the "current allocation" box
+function describeAllocation(rows) {
+    const nonZero = (rows ?? []).filter(row => row.perc !== 0).sort((a, b) => a.month_id - b.month_id)
+    if (nonZero.length === 0) return 'No allocation set'
+    const mode = allocationModeClassifier(rows)
+    if (mode === 'even') return 'Even distribution across 12 months'
+    if (mode === 'spread') return `Spread evenly across ${nonZero.map(row => MONTHS[row.month_id - 1]).join(', ')}`
+    const total = nonZero.reduce((sum, row) => sum + row.perc, 0)
+    return `Manual distribution across ${nonZero.length} month${nonZero.length === 1 ? '' : 's'} · ${total.toFixed(2)}% total`
+}
+
+export function AllocationEditModal({ open, onCancel, onRequestSubmit, client, forecast_year, revision, data, projected_value, processingBranch, sources_keyed, isBusy }) {
+    // data is the schedule already loaded by the view dialog:
+    // [{client_id, forecast_year, source_id, month_id, perc, modified_by, modified_at}, ...]
+    const dialogRef = useRef(null)
+
+    useEffect(() => {
+        const dialog = dialogRef.current
+        if (open) {
+            if (!dialog.open) dialog.showModal()
+        } else {
+            if (dialog.open) dialog.close()
+        }
+    }, [open])
+
+    // Built once when the dialog mounts; each tab keeps its draft until the dialog closes
+    const [draft, setDraft] = useState(() => initialAllocationDraft(data))
+
+    const selectedCount = draft.spread.filter(Boolean).length
+    const total = manualTotal(draft.manual)
+    const status = allocationStatus(total)
+
+    const setMode = (mode) => setDraft(prev => ({ ...prev, mode }))
+    const toggleMonth = (i) => setDraft(prev => ({
+        ...prev,
+        spread: prev.spread.map((on, j) => (j === i ? !on : on)),
+    }))
+    const setManual = (i, text) => setDraft(prev => ({
+        ...prev,
+        manual: prev.manual.map((value, j) => (j === i ? text : value)),
+    }))
+
+    return (
+        // Esc closes the native dialog: treat it as Cancel, back to the view dialog
+        <dialog ref={dialogRef} onClose={onCancel} className="dialog dialog--wide">
+            <form
+                className="dialog-body"
+                onSubmit={(event) => {
+                    event.preventDefault()
+                    onRequestSubmit({ draft, source_id: processingBranch.source_id })
+                }}
+            >
+                {/* header */}
+                <header className="field-dialog__header">
+                    <div className="field-dialog__title-row">
+                        <h3 className="dialog-title">Edit monthly allocation</h3>
+                    </div>
+                    <span className="field-dialog__subject">{sources_keyed?.[processingBranch?.source_id]?.name}</span>
+                    <p className="field-dialog__context">
+                        {client?.name} · Forecast {forecast_year} · Rev {revision?.revision_order}
+                    </p>
+                </header>
+
+                {/* what is stored now */}
+                <div className="field-dialog__current">
+                    <span className="field-dialog__current-label">Current allocation</span>
+                    <span className="alloc-edit__current">{describeAllocation(data)}</span>
+                    <span className="field-dialog__status">Annual projection · ${formatValue(projected_value ?? 0)}</span>
+                </div>
+
+                {/* mode selector */}
+                <div className="field">
+                    <span id="alloc-mode-label">Allocation method</span>
+                    <div className="revision-group" role="group" aria-labelledby="alloc-mode-label">
+                        {ALLOCATION_MODES.map(m => {
+                            const selected = draft.mode === m.key
+                            return (
+                                <button
+                                    key={m.key}
+                                    type="button"
+                                    className={selected ? 'revision-button revision-button--selected' : 'revision-button'}
+                                    aria-pressed={selected}
+                                    disabled={isBusy}
+                                    onClick={() => setMode(m.key)}
+                                >
+                                    {m.label}
+                                </button>
+                            )
+                        })}
+                    </div>
+                </div>
+
+                {/* one interface per mode */}
+                {draft.mode === 'even' && (
+                    <div className="alloc-edit__panel">
+                        <p className="alloc-edit__panel-title">Evenly distributed across all 12 months</p>
+                        <p className="dialog-text">{(100 / 12).toFixed(2)}% per month. No additional configuration required.</p>
+                    </div>
+                )}
+
+                {draft.mode === 'spread' && (
+                    <>
+                        <p className="dialog-text">Select the months across which the annual amount is evenly distributed.</p>
+                        <div className="alloc-edit__months" role="group" aria-label="Months">
+                            {MONTHS.map((name, i) => (
+                                <button
+                                    key={name}
+                                    type="button"
+                                    className={draft.spread[i] ? 'alloc-edit__month alloc-edit__month--on' : 'alloc-edit__month'}
+                                    aria-pressed={draft.spread[i]}
+                                    disabled={isBusy}
+                                    onClick={() => toggleMonth(i)}
+                                >
+                                    {name}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="alloc-edit__summary">
+                            <div>
+                                <span className="field-dialog__current-label">Selected months</span>
+                                <span className="alloc-edit__summary-value">{selectedCount} / 12</span>
+                            </div>
+                            <div>
+                                <span className="field-dialog__current-label">Share per selected month</span>
+                                <span className="alloc-edit__summary-value">
+                                    {selectedCount === 0 ? '—' : `${(100 / selectedCount).toFixed(2)}%`}
+                                </span>
+                            </div>
+                        </div>
+                    </>
+                )}
+
+                {draft.mode === 'manual' && (
+                    <>
+                        <p className="dialog-text">Enter the percentage of the annual projection for each month. Blank months count as 0.</p>
+                        <div className="alloc-edit__manual">
+                            {MONTHS.map((name, i) => (
+                                <label key={name} className="field">
+                                    <span>{name} <span className="field-dialog__unit-hint">(%)</span></span>
+                                    <input
+                                        className="input"
+                                        inputMode="decimal"
+                                        value={draft.manual[i]}
+                                        disabled={isBusy}
+                                        onChange={(event) => setManual(i, event.target.value)}
+                                    />
+                                </label>
+                            ))}
+                        </div>
+                        <div className={`alloc-edit__total alloc-edit__total--${status}`}>
+                            <div className="alloc-edit__total-row">
+                                <span className="alloc-edit__panel-title">Total allocation</span>
+                                <span className="alloc-edit__total-value">{total.toFixed(2)}%</span>
+                            </div>
+                            <div className="alloc-edit__bar" aria-hidden="true">
+                                <span style={{ width: `${Math.min(total, 100)}%` }} />
+                            </div>
+                            <span className="alloc-edit__total-status" role="status">{STATUS_TEXT[status]}</span>
+                        </div>
+                    </>
+                )}
+
+                {/* exactly what Save does */}
+                <p className="alloc-edit__warning">
+                    Saving replaces this source's entire monthly schedule. The schedule applies to every revision.
+                </p>
+
+                {/* actions */}
+                <div className="actions">
+                    <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={isBusy}>
+                        Cancel
+                    </button>
+                    <button type="submit" className="btn btn-primary" disabled={isBusy}>
+                        Save allocation
+                    </button>
+                </div>
+            </form>
         </dialog>
     )
 }

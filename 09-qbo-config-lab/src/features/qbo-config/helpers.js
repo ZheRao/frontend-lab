@@ -178,3 +178,76 @@ export function resolve_configs({ configs, resolved_actuals, target_revision, re
 }
 
 
+// The edit dialog's starting draft.
+// Each mode keeps its own draft, so switching tabs never destroys work:
+//   - even:   no inputs, nothing to store
+//   - spread: 12 booleans, one per month
+//   - manual: 12 strings, exactly what the user typed ('' = blank)
+// A tab is pre-filled only when the stored schedule classifies as its mode.
+export function initialAllocationDraft(rows) {
+    const mode = allocationModeClassifier(rows)
+    const percByMonth = new Map(
+        (rows ?? []).filter(row => row.perc !== 0).map(row => [row.month_id, row.perc])
+    )
+    return {
+        mode,
+        spread: MONTHS.map((_, i) => mode === 'spread' && percByMonth.has(i + 1)),
+        manual: MONTHS.map((_, i) =>
+            mode === 'manual' && percByMonth.has(i + 1) ? String(percByMonth.get(i + 1)) : ''
+        ),
+    }
+}
+
+// Sum of the manual inputs that parse as numbers (blank and invalid count as 0),
+// for the running total only. Validation happens in buildAllocationPayload.
+export function manualTotal(manual) {
+    return manual.reduce((sum, text) => {
+        const n = Number(text.trim())
+        return text.trim() !== '' && Number.isFinite(n) ? sum + n : sum
+    }, 0)
+}
+
+// 'under' | 'complete' | 'over'
+export function allocationStatus(total) {
+    if (total < 100 - ALLOCATION_EPSILON) return 'under'
+    if (total > 100 + ALLOCATION_EPSILON) return 'over'
+    return 'complete'
+}
+
+// Turns the draft into the PUT body, or explains why it can't.
+// Returns { month_ids, percs } or { error }.
+// Only non-zero months are sent; percentages keep full precision.
+export function buildAllocationPayload(draft) {
+    if (draft.mode === 'even') {
+        return {
+            month_ids: MONTHS.map((_, i) => i + 1),
+            percs: MONTHS.map(() => 100 / 12),
+        }
+    }
+
+    if (draft.mode === 'spread') {
+        const month_ids = draft.spread.flatMap((on, i) => (on ? [i + 1] : []))
+        if (month_ids.length === 0) return { error: 'Select at least one month.' }
+        return { month_ids, percs: month_ids.map(() => 100 / month_ids.length) }
+    }
+
+    if (draft.mode === 'manual') {
+        const month_ids = []
+        const percs = []
+        for (let i = 0; i < 12; i++) {
+            const text = draft.manual[i].trim()
+            if (text === '') continue                       // blank = 0, not sent
+            const n = Number(text)
+            if (!Number.isFinite(n)) return { error: `${MONTHS[i]}: the percentage must be a number.` }
+            if (n < 0 || n > 100) return { error: `${MONTHS[i]}: the percentage must be between 0 and 100.` }
+            if (n !== 0) {
+                month_ids.push(i + 1)
+                percs.push(n)
+            }
+        }
+        if (month_ids.length === 0) return { error: 'Enter a non-zero percentage for at least one month.' }
+        return { month_ids, percs }
+    }
+
+    return { error: `Unknown allocation mode: ${draft.mode}` }
+}

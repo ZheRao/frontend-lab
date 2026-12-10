@@ -253,6 +253,13 @@
   border-radius: var(--radius-pill);
 }
 
+/* a badge with an icon in it */
+.value-field__badge--lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 
 /* ---------- Field dialog: header ---------- */
 .field-dialog__header {

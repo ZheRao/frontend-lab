@@ -1,6 +1,6 @@
 // features/qbo-config/SourceField.jsx
 
-import { Pencil } from "lucide-react"
+import { Pencil, Lock } from "lucide-react"
 import { formatValue } from "../helpers"
 
 export function ActualField({ fiscal_year, actual, onSelect, readOnly, s_id, cat_id }) {
@@ -22,7 +22,12 @@ export function ActualField({ fiscal_year, actual, onSelect, readOnly, s_id, cat
             <span className={actual ? "value-field__value" : "value-field__value value-field__value--missing"}>
                 {actual ? `$${formatValue(actual.value)}` : '—'}
             </span>
-            {readOnly && <span className="value-field__note">Edited in Rev 1</span>}
+            {readOnly && (
+                <span className="value-field__badge value-field__badge--lock">
+                    <Lock size={11} aria-hidden="true" />
+                    Rev 1 only
+                </span>
+            )}
         </button>
     )
 }
