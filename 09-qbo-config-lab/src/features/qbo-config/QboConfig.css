@@ -328,3 +328,114 @@
   }
 }
 
+
+/* =========================================================
+   Append to QboConfig.css — allocation view dialog
+   ========================================================= */
+
+.alloc-view__projection {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.alloc-view__projection-label {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.alloc-view__projection-value {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.alloc-view__section {
+  display: grid;
+  gap: 8px;
+}
+
+.alloc-view__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.alloc-view__amount {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Spread: the selected months as quiet chips */
+.alloc-view__months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.alloc-view__month {
+  padding: 8px 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: center;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+/* Manual: month / share / amount */
+.alloc-view__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.alloc-view__table th,
+.alloc-view__table td {
+  padding: 6px 0;
+  text-align: right;
+  font-weight: 400;
+  border-bottom: 1px solid var(--border);
+}
+
+.alloc-view__table th:first-child {
+  text-align: left;
+}
+
+.alloc-view__table thead th {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.alloc-view__table tbody tr {
+  font-weight: 600;
+}
+
+.alloc-view__table tbody th {
+  font-weight: inherit;
+}
+
+.alloc-view__row--zero {
+  color: var(--text-faint);
+  font-weight: 400 !important;
+}
+
+.alloc-view__table tfoot th,
+.alloc-view__table tfoot td {
+  font-weight: 600;
+  border-bottom: 0;
+}
+
+.alloc-view__note {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-faint);
+}

@@ -3,7 +3,7 @@
 import { ChevronRight, CalendarRange } from "lucide-react"
 import { ActualField, ConfigField } from "./SourceField"
 
-function CategoryCard ({ sources_keyed, cf_categories_keyed, resolved_data, current_revision_id, revisions_keyed_order, onFieldSelect, forecast_year }) {
+function CategoryCard ({ sources_keyed, cf_categories_keyed, resolved_data, current_revision_id, revisions_keyed_order, onFieldSelect, forecast_year, handleViewAllocation }) {
     const isRev1 = current_revision_id === revisions_keyed_order["1"]?.id
 
     return (
@@ -33,7 +33,12 @@ function CategoryCard ({ sources_keyed, cf_categories_keyed, resolved_data, curr
                                         <div className="qbo-source__header">
                                             <h4 className="qbo-source__name">{source_name}</h4>
                                             {
-                                                <button type="button" className="qbo-source__allocation">
+                                                <button type="button" className="qbo-source__allocation" 
+                                                    onClick={()=>handleViewAllocation({
+                                                        source_id: s_id,
+                                                        projected_value: data?.["configs"]?.projected_value
+                                                    })}
+                                                >
                                                     <CalendarRange size={14} aria-hidden="true" />
                                                     Allocation
                                                 </button>

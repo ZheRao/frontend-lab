@@ -4,6 +4,8 @@ import { useRef, useEffect, useState } from 'react'
 
 import { formatDate, formatValue } from '../helpers'
 
+import { MONTHS, ALLOCATION_EPSILON, allocationModeClassifier } from './helpers'
+
 export function InitModal({ open, onModalClose, onRequestSubmit, client, forecast_year, available_sources, sources_keyed, categories_keyed, isBusy}) {
     // available_sources is in the shape of { cat: [source_ids], ...}
     // keyed objects will have the shape of { id: {id, name, ...}, ...}
@@ -393,4 +395,134 @@ export function QboEditModal({ open, onModalClose, onRequestSubmit, client, fore
         </dialog>
     )
 
+}
+
+const formatPerc = (perc) => `${perc.toFixed(2)}%`
+const formatMoney = (value) => `$${formatValue(value)}`
+
+export function AllocationViewModal({ open, onModalClose, onEdit, client, forecast_year, revision, data, projected_value, processingBranch, sources_keyed, isBusy }) {
+    // data is shaped [{client_id, forecast_year, source_id, month_id, perc, modified_by, modified_at}, ...]
+    const dialogRef = useRef(null)
+
+    useEffect(() => {
+        const dialog = dialogRef.current
+        if (open) {
+            if (!dialog.open) dialog.showModal()
+        } else {
+            if (dialog.open) dialog.close()
+        }
+    }, [open])
+
+    const rows = data ?? []
+    const mode = allocationModeClassifier(rows)
+    const projection = projected_value ?? 0
+    const amountOf = (perc) => projection * perc / 100
+
+    // month_id → perc, for the manual table (missing months are 0)
+    const percByMonth = new Map(rows.map(row => [row.month_id, row.perc]))
+    const nonZero = rows.filter(row => row.perc !== 0).sort((a, b) => a.month_id - b.month_id)
+    const total = rows.reduce((sum, row) => sum + row.perc, 0)
+
+    const isRev1 = revision.revision_order === 1
+
+    return (
+        <dialog ref={dialogRef} onClose={onModalClose} className="dialog dialog--wide">
+            <div className="dialog-body">
+                {/* header: what this schedule belongs to */}
+                <header className="field-dialog__header">
+                    <div className="field-dialog__title-row">
+                        <h3 className="dialog-title">Monthly allocation</h3>
+                    </div>
+                    <span className="field-dialog__subject">{sources_keyed?.[processingBranch?.source_id]?.name}</span>
+                    <p className="field-dialog__context">
+                        {client?.name} · Forecast {forecast_year}
+                    </p>
+                </header>
+
+                {/* the amount being distributed */}
+                <div className="alloc-view__projection">
+                    <span className="alloc-view__projection-label">
+                        Annual projection · Rev {revision?.revision_order}
+                    </span>
+                    <span className="alloc-view__projection-value">{formatMoney(projection)}</span>
+                </div>
+
+                {/* the schedule, presented by its inferred mode */}
+                {nonZero.length === 0 ? (
+                    <p className="field-dialog__empty">No allocation set for this source.</p>
+                ) : mode === 'even' ? (
+                    <section className="alloc-view__section">
+                        <h4 className="alloc-view__title">Even distribution</h4>
+                        <p className="dialog-text">Spread evenly across all 12 months.</p>
+                        <p className="alloc-view__amount">{formatMoney(amountOf(100 / 12))}</p>
+                        <p className="dialog-text">Approximate amount per month · {formatPerc(100 / 12)}</p>
+                    </section>
+                ) : mode === 'spread' ? (
+                    <section className="alloc-view__section">
+                        <h4 className="alloc-view__title">Selected months</h4>
+                        <p className="dialog-text">Spread evenly across:</p>
+                        <ul className="alloc-view__months">
+                            {nonZero.map(row => (
+                                <li key={row.month_id} className="alloc-view__month">{MONTHS[row.month_id - 1]}</li>
+                            ))}
+                        </ul>
+                        <p className="alloc-view__amount">{formatMoney(amountOf(nonZero[0].perc))}</p>
+                        <p className="dialog-text">
+                            Approximate amount per selected month · {formatPerc(nonZero[0].perc)}
+                        </p>
+                    </section>
+                ) : (
+                    <section className="alloc-view__section">
+                        <h4 className="alloc-view__title">Manual distribution</h4>
+                        <table className="alloc-view__table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Month</th>
+                                    <th scope="col">Share</th>
+                                    <th scope="col">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {MONTHS.map((name, index) => {
+                                    const perc = percByMonth.get(index + 1) ?? 0
+                                    return (
+                                        <tr key={name} className={perc === 0 ? 'alloc-view__row--zero' : undefined}>
+                                            <th scope="row">{name}</th>
+                                            <td>{formatPerc(perc)}</td>
+                                            <td>{formatMoney(amountOf(perc))}</td>
+                                        </tr>
+                                    )
+                                })}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th scope="row">Total</th>
+                                    <td>{formatPerc(total)}</td>
+                                    <td>{formatMoney(amountOf(total))}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </section>
+                )}
+
+                {/* what the numbers mean */}
+                <p className="alloc-view__note">
+                    The schedule applies to every revision; amounts use the Rev {revision?.revision_order} projection.
+                    Displayed values are rounded to two decimal places, so monthly amounts may not sum exactly to the annual projection.
+                </p>
+
+                {/* actions */}
+                <div className="actions">
+                    <button type="button" className="btn btn-secondary" onClick={onModalClose}>
+                        Close
+                    </button>
+                    {isRev1 && (
+                        <button type="button" className="btn btn-primary" onClick={onEdit} disabled={isBusy}>
+                            Edit
+                        </button>
+                    )}
+                </div>
+            </div>
+        </dialog>
+    )
 }

@@ -5,11 +5,13 @@ import { useSearchParams } from 'react-router'
 
 import { postBatchInit, getQboConfig, postQboConfig } from './qboConfigApi.js'
 import { getQboActual, postQboActual } from '../qbo-actual/qboActualApi.js'
+import { getMonthlyAllocation, putMonthlyAllocation } from '../monthly-allocation/monthAllocationApi.js'
 
 
 import { 
     InitModal,
-    QboEditModal 
+    QboEditModal,
+    AllocationViewModal
 } from './Modals.jsx'
 
 import CategoryCard from './CategoryCard.jsx'
@@ -71,8 +73,16 @@ const REFRESH_FAILURE_ERROR = {
     type: "refresh",
     code: "REFRESH_ERROR",
     title: "QBO Config Failed to Load",
-    message: "The selected client's QBO actuals, configs, or allocation retrieval failed. Please try reloading again.",
+    message: "The selected client's QBO actuals or configs failed. Please try reloading again.",
     recovery: "refresh"
+}
+
+const ALLOCATION_REFRESH_FAILURE_ERROR = {
+    type: "refresh",
+    code: "REFRESH_ERROR",
+    title: "Monthly Allocation Failed to Load",
+    message: "The selected client's allocation retrieval failed. Please try re-opening the target allocation again.",
+    recovery: "reclick-allocation"
 }
 
 
@@ -86,6 +96,7 @@ function Overview() {
     const requestNum = useRef(0)
     const catalogReadNum = useRef(0)
     const readNum = useRef(0)
+    const allocationReadNum = useRef(0)
 
     // data states
     const [catalog, setCatalog] = useState({
@@ -104,7 +115,9 @@ function Overview() {
     const [sysState, setSysState] = useState('idle')    // 'idle' | 'processing' | 'loading' | 'success'
     const [error, setError] = useState(null)    // {type, code, title, message, recovery}
     const isSysBusy = sysState !== 'idle' || error !== null || catalog.status !== 'ready'
-    const [processingBranch, setProcessingBranch] = useState(null)  // {type, context, source_id, cf_category_id} - type: 'qbo-actual' | 'qbo-config' | 'monthly-allocation' | 'init'
+    const [processingBranch, setProcessingBranch] = useState(null)  // {type, context, source_id, cf_category_id, mode, projected_value} - 
+                                                                    //  type: 'qbo-actual' | 'qbo-config' | 'monthly-allocation' | 'init'
+                                                                    // mode: 'view' | 'edit'
 
     // URL context - get URL context + setting up context
     const [searchParams, setSearchParams] = useSearchParams()
@@ -141,6 +154,13 @@ function Overview() {
         url_state === 'valid' && 
         processingBranch !== null && 
         processingBranch.context === all_context
+    // URL context - determine whether the context for monthly allocation matches with the current context
+    const allocationContextMatches = 
+        url_state === 'valie' && 
+        monthlyAllocation?.client_id === client_id && 
+        monthlyAllocation?.forecast_year === forecast_year && 
+        monthlyAllocation?.source_id === processingBranch?.source_id
+    
     
     // custom hook - catalog fetching, at start of mounting
     useEffect(() => {
@@ -230,7 +250,6 @@ function Overview() {
         revisions_keyed_id,
         sources_keyed
     ])
-    // console.log("resolved_data: ", resolved_data)
 
     // for batch init & edit modals - prepare client
     const client = clients_keyed[String(client_id)]
@@ -406,6 +425,33 @@ function Overview() {
         }
     }
 
+    // async function - refresh allocation
+    const refreshAllocation = async (source_id) => {
+        if (url_state !== 'valid') return   // guard against invalid url state change after error pops up
+        const currentRead = ++allocationReadNum.current 
+        setSysState('loading')
+
+        try {
+            const rows = await getMonthlyAllocation(client_id, forecast_year, source_id)
+            if (currentRead === allocationReadNum.current) {
+                setMonthlyAllocation({
+                    client_id,
+                    forecast_year,
+                    source_id,
+                    rows
+                })
+                return 'success'
+            }
+            return 'stale'
+        } catch (err) {
+            if (currentRead !== allocationReadNum.current) return 'stale'
+            return 'failure'
+        } finally {
+            if (currentRead === allocationReadNum.current) setSysState('idle')
+        }
+
+    }
+
     // request handler - batch init
     const handleBatchInit = async ({ client_id, forecast_year, source_ids }) => {
         if (sysState !== 'idle' || isSysBusy || requestLock.current) return //safeguard against when system is not ready for a mutation
@@ -428,6 +474,25 @@ function Overview() {
             source_id,
             cf_category_id
         })
+    }
+
+    // selection handler - when view monthly allocation is clicked
+    const handleViewAllocation = async ({ source_id, projected_value }) => {
+        if (isSysBusy) return 
+        const refreshResult = await refreshAllocation(source_id)
+
+        if (refreshResult === "failure") {
+            setError(ALLOCATION_REFRESH_FAILURE_ERROR)
+        } else if (refreshResult === 'success') {
+            setProcessingBranch({
+                type: 'monthly-allocation',
+                context: all_context,
+                source_id,
+                mode: 'view',
+                projected_value
+            })
+        }
+
     }
 
     // request handler - QBO actuals and configs append
@@ -661,11 +726,6 @@ function Overview() {
                         <p className="workspace__message">Select a client and a forecast year to see its QBO financial inputs.</p>
                     ) : url_state === 'invalid'? (
                         <p className="workspace__message">This link doesn't match a known client, year, or revision. Choose them again above.</p>
-                    ) : sysState === 'loading'? (
-                        <PendingDialog 
-                            open={sysState === 'loading'}
-                            label='Loading QBO System Data ...'
-                        />
                     ) : (
                         <section className="qbo-config">
                             {/* header and batch init button */}
@@ -687,7 +747,7 @@ function Overview() {
                             </div>
 
                             {/* expandable category section */}
-                            {Object.keys(resolved_data).length === 0 ? (
+                            {configsContextMatches && Object.keys(resolved_data).length === 0 ? (
                                 <p className="workspace__message">No QBO configured for this year yet.</p>
                             ): (
                                 <CategoryCard
@@ -698,6 +758,7 @@ function Overview() {
                                     revisions_keyed_order={revisions_keyed_order}
                                     forecast_year={forecast_year}
                                     onFieldSelect={handleEditSelectQBO}
+                                    handleViewAllocation={handleViewAllocation}
                                 />
                             )}
                         </section>
@@ -735,12 +796,35 @@ function Overview() {
                         onRequestSubmit={handleEditSubmitQBO}
                     />
                 }
+                {contextCanOpenEdit && (processingBranch.type === 'monthly-allocation') && (
+                    processingBranch.mode === 'view' ? (
+                        <AllocationViewModal 
+                            open={contextCanOpenEdit && processingBranch.type==='monthly-allocation' && processingBranch.mode==='view'}
+                            onModalClose={()=>setProcessingBranch(null)}
+                            client={client}
+                            forecast_year={forecast_year}
+                            revision={revision}
+                            data={allocationContextMatches ? monthlyAllocation.rows : undefined}
+                            projected_value={processingBranch?.projected_value}
+                            sources_keyed={sources_keyed}
+                            isBusy={isSysBusy}
+                            onEdit={()=>setProcessingBranch((prev)=>({...prev, mode: 'edit'}))}
+                        />
+
+                    ) : (
+                        <p>edit monthly schedule</p>
+                    )
+                )}
 
                 <PendingDialog 
                     open={sysState === 'processing'}
                     label='Processing ...'
                 />
 
+                <PendingDialog 
+                    open={sysState === 'loading'}
+                    label='Loading Data ...'
+                />
                 <SuccessDialog
                     open={sysState === 'success'}
                     message='Request Succeeded!'

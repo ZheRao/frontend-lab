@@ -1,5 +1,28 @@
 // features/qbo-config/helpers.js
 
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const ALLOCATION_EPSILON = 0.01   // percentage points
+
+// returns 'even' | 'spread' | 'manual'
+// Rules:
+//   1. ignore 0% rows (a missing month and a 0% month mean the same thing)
+//   2. the remaining values are equal (within ε) AND total 100 (within ε)
+//        → 12 months: 'even', fewer: 'spread'
+//   3. anything else, including no rows at all: 'manual'
+// The total check never blocks a save: it only decides which tab opens,
+// so opening and saving can never rewrite a schedule the user didn't touch.
+export function allocationModeClassifier(data) {
+    const percs = (data ?? []).map(row => row.perc).filter(perc => perc !== 0)
+    if (percs.length === 0) return 'manual'
+
+    const total = percs.reduce((sum, perc) => sum + perc, 0)
+    const allEqual = Math.max(...percs) - Math.min(...percs) <= ALLOCATION_EPSILON
+    const fullyAllocated = Math.abs(total - 100) <= ALLOCATION_EPSILON
+
+    if (!allEqual || !fullyAllocated) return 'manual'
+    return percs.length === 12 ? 'even' : 'spread'
+}
+
 export function organize_sources_under_category(sources) {
     const organized_sources = {}
     for (const source of sources) {
