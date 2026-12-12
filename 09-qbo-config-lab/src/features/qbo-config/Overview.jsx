@@ -364,7 +364,7 @@ function Overview() {
                     clients,
                     revisions,
                     forecast_years,
-                    sources,
+                    sources: sources.filter(s => (s.config_source_id === 1 || s.config_source_id === 2)),
                     cash_flow_categories
                 }))
                 return 'success'
