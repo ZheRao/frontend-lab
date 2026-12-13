@@ -250,8 +250,8 @@ def test_replace_with_empty_arrays_clears_the_schedule(db_path, client_ids):
     # Documents the "switched mode, saved nothing" case: user responsibility by decision.
     insert(db_path)
     out = replace(db_path, month_ids=[], percs=[])
-    assert out[OUTCOME] == OutcomeKind.UPDATED
-    assert schedule(db_path) == []
+    assert out[OUTCOME] == OutcomeKind.INVALID_VALUE
+    assert len(schedule(db_path)) == 12
 
 def test_replace_is_scoped_to_one_source(db_path, client_ids):
     insert(db_path)                                            # client 1, source 1
@@ -272,12 +272,12 @@ def test_replace_validation_failure_leaves_existing_schedule(db_path, client_ids
     assert replace(db_path, month_ids=month_ids, percs=percs)[OUTCOME] == expected
     assert schedule(db_path) == before
 
-def test_replace_with_duplicate_months_rolls_back_the_delete(db_path, client_ids):
+def test_replace_with_duplicate_months_rejects(db_path, client_ids):
     # The atomicity invariant: the delete already ran inside the transaction, and must be undone.
     insert(db_path)
     before = schedule(db_path)
     out = replace(db_path, month_ids=[1, 1], percs=[50, 50])
-    assert out[OUTCOME] == OutcomeKind.DUPLICATED
+    assert out[OUTCOME] == OutcomeKind.INVALID_VALUE
     assert schedule(db_path) == before
 
 def test_replace_failure_mid_transaction_keeps_existing_schedule(db_path, client_ids, monkeypatch):

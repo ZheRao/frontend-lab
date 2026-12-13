@@ -37,6 +37,12 @@ def _validate_month(month):
         return False 
     return True
 
+def _validate_months(month_ids):
+    """at least one month; easch between 1 and 12; no duplicates"""
+    if not month_ids: return False 
+    if len(set(month_ids)) != len(month_ids): return False 
+    return all(1 <= m <= 12 for m in month_ids)
+
 def _get_monthly_allocation_no_crop(conn, client_id, forecast_year, source_id):
     sql = """
         SELECT client_id, forecast_year, source_id, month_id, perc, modified_by, modified_at
@@ -222,7 +228,7 @@ def replace_monthly_allocation(
     if len(month_ids) != len(percs):
         return {OUTCOME: OutcomeKind.DIFF_PAIRED_ARRAY_LEN}
 
-    if any(not _validate_month(m) for m in month_ids):
+    if not _validate_months(month_ids):
         return {OUTCOME: OutcomeKind.INVALID_VALUE}
 
     if any(not _validate_perc(p) for p in percs):
