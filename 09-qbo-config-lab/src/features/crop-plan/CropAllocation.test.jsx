@@ -220,7 +220,8 @@ describe('Coverage and badges', () => {
 
         // coverage is still loading, yet nothing is blocked
         expect((await allocationButton('Durum')).disabled).toBe(false)
-        expect(screen.queryByText('Loading Crop Plan ...')).toBeNull()
+        const loading = screen.queryByText('Loading Crop Plan ...')
+        expect(loading === null || !loading.closest('dialog').open).toBe(true)
 
         await act(async () => { pending.resolve(coverage[1]) })
     })

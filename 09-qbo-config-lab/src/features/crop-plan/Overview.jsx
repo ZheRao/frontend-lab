@@ -748,12 +748,6 @@ function Overview() {
                                 <p className="workspace__message">Select a client and a forecast year to see its crop plan.</p>
                             ) : currentUrlState === 'invalid' ? (
                                 <p className="workspace__message">This link doesn't match a known client, year, or revision. Choose them again above.</p>
-                            ) : sysState === 'loading' ? (
-                                // loading
-                                <PendingDialog
-                                    open={sysState === 'loading'}
-                                    label='Loading Crop Plan ...'
-                                />
                             ) : (
                                 <section className="crops" aria-labelledby="crops-title">
                                     <div className="crops__header">
@@ -867,6 +861,10 @@ function Overview() {
                     )}
 
                     {/* dialogs: pending, success, error */}
+                    <PendingDialog
+                        open={sysState === 'loading'}
+                        label='Loading Crop Plan ...'
+                    />
                     <PendingDialog
                         open={sysState==='pending'}
                         label="Processing ..."
