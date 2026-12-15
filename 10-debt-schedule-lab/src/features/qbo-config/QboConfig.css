@@ -1,0 +1,588 @@
+/* =========================================================
+   QBO CONFIG — Add Sources dialog
+   Builds on global.css (dialog, btn, actions) and the
+   field-dialog header classes from CropPlan.css.
+   ========================================================= */
+
+/* ---------- Toolbar: count on the left, Clear on the right ---------- */
+.init-dialog__toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ---------- Category cards ---------- */
+.source-groups {
+  display: grid;
+  gap: 12px;
+}
+
+.source-group {
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  padding: 0 16px 8px;
+}
+
+.source-group__title {
+  padding: 14px 0 12px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
+.source-group__list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+  display: grid;
+}
+
+/* ---------- One selectable source row ---------- */
+/* The whole row is the label, so clicking the name toggles it */
+.source-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -10px;                /* hover area reaches the card padding */
+  padding: 8px 10px;
+  font-size: var(--fs-md);
+  color: var(--text);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.source-option:hover {
+  background: var(--surface-button);
+}
+
+/* Round checkbox: native input, restyled */
+.source-option__check {
+  appearance: none;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+  background: transparent center / 12px no-repeat;
+  cursor: pointer;
+}
+
+.source-option:hover .source-option__check {
+  border-color: var(--text-muted);
+}
+
+/* Checked: filled light circle with a dark tick.
+   The tick colour is fixed because a data-URI SVG cannot read CSS variables;
+   match it to --text-on-light if that token changes. */
+.source-option__check:checked {
+  background-color: var(--light);
+  border-color: var(--light);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.5 3.6' fill='none' stroke='%230a0a0a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.source-option__check:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---------- Empty state: every source already added ---------- */
+.init-dialog__empty {
+  padding: 24px 16px;
+  font-size: var(--fs-sm);
+  text-align: center;
+  color: var(--text-faint);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+/* ---------- Initialization defaults: recessed, reference only ---------- */
+.init-dialog__defaults {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.init-dialog__defaults-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.init-dialog__defaults-text {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+
+/* Group header: title left, actions right, divider across the full card */
+.source-group__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.source-group__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.source-group__actions {
+  display: flex;
+  gap: 4px;
+  margin-right: -6px;   /* align the last label with the card edge */
+}
+
+/* Two columns of sources once the dialog is wide enough */
+.source-group__list {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: 20px;
+}
+
+/* =========================================================
+   Append to QboConfig.css
+   Main page: system block, collapsible categories, source rows
+   ========================================================= */
+
+/* ---------- QBO Configuration System block (inside .workspace) ---------- */
+.qbo-config {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 16px;
+}
+
+.qbo-config__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.qbo-config__title {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+
+/* Add Sources button with the legend tucked under it, right-aligned */
+.qbo-config__tools {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+
+
+/* ---------- Category card (collapsible <details>) ---------- */
+.qbo-categories {
+  display: grid;
+  gap: 12px;
+}
+
+.qbo-category {
+  background: transparent;                 /* frame only, sits on the workspace */
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.qbo-category__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  cursor: pointer;
+  list-style: none;                         /* hide the native triangle */
+  border-radius: var(--radius-card);
+}
+
+.qbo-category__summary::-webkit-details-marker {
+  display: none;                            /* Safari's native triangle */
+}
+
+.qbo-category__summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.qbo-category__chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+.qbo-category[open] .qbo-category__chevron {
+  transform: rotate(90deg);
+}
+
+.qbo-category__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.qbo-category__count {
+  margin-left: auto;                        /* pushes the count to the right edge */
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Category body: a grid of source tiles, two per row when there's room */
+.qbo-category__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  margin: 0 20px;
+  padding: 16px 0 20px;
+  border-top: 1px solid var(--border);
+}
+
+
+/* ---------- Source row ---------- */
+
+/* One source = one recessed tile */
+.qbo-source {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+}
+
+.qbo-source + .qbo-source {
+  border-top: 1px solid var(--border);
+}
+
+.qbo-source__name {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+/* Actual and projection side by side inside the tile */
+.qbo-source__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 20px;
+}
+
+.qbo-source__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 640px) {
+  .qbo-config__header {
+    flex-direction: column;
+  }
+
+  .qbo-config__tools {
+    justify-items: start;
+  }
+
+  .qbo-source__fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* =========================================================
+   Append to QboConfig.css — allocation view dialog
+   ========================================================= */
+
+.alloc-view__projection {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.alloc-view__projection-label {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.alloc-view__projection-value {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.alloc-view__section {
+  display: grid;
+  gap: 8px;
+}
+
+.alloc-view__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.alloc-view__amount {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Spread: the selected months as quiet chips */
+.alloc-view__months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.alloc-view__month {
+  padding: 8px 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: center;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+/* Manual: month / share / amount */
+.alloc-view__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.alloc-view__table th,
+.alloc-view__table td {
+  padding: 6px 0;
+  text-align: right;
+  font-weight: 400;
+  border-bottom: 1px solid var(--border);
+}
+
+.alloc-view__table th:first-child {
+  text-align: left;
+}
+
+.alloc-view__table thead th {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.alloc-view__table tbody tr {
+  font-weight: 600;
+}
+
+.alloc-view__table tbody th {
+  font-weight: inherit;
+}
+
+.alloc-view__row--zero {
+  color: var(--text-faint);
+  font-weight: 400 !important;
+}
+
+.alloc-view__table tfoot th,
+.alloc-view__table tfoot td {
+  font-weight: 600;
+  border-bottom: 0;
+}
+
+.alloc-view__note {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+
+/* =========================================================
+   Append to QboConfig.css — allocation edit dialog
+   ========================================================= */
+
+.alloc-edit__current {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+/* Even: a recessed explanation panel */
+.alloc-edit__panel {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.alloc-edit__panel-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+/* Spread: 12 month toggles */
+.alloc-edit__months {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.alloc-edit__month {
+  padding: 10px 0;
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.alloc-edit__month:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.alloc-edit__month--on {
+  color: var(--text-on-light);
+  background: var(--light);
+  border-color: var(--light);
+}
+
+.alloc-edit__month:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.alloc-edit__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.alloc-edit__summary > div {
+  display: grid;
+  gap: 4px;
+}
+
+.alloc-edit__summary-value {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Manual: 12 inputs, three per row */
+.alloc-edit__manual {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+/* Running total */
+.alloc-edit__total {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.alloc-edit__total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.alloc-edit__total-value {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.alloc-edit__bar {
+  height: 6px;
+  background: var(--surface-button);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.alloc-edit__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.alloc-edit__total-status {
+  font-size: var(--fs-sm);
+}
+
+/* status colours: red for under or over, green for complete */
+.alloc-edit__total--complete .alloc-edit__total-value,
+.alloc-edit__total--complete .alloc-edit__total-status { color: var(--success); }
+.alloc-edit__total--complete .alloc-edit__bar > span { background: var(--success); }
+
+.alloc-edit__total--under .alloc-edit__total-value,
+.alloc-edit__total--under .alloc-edit__total-status,
+.alloc-edit__total--over .alloc-edit__total-value,
+.alloc-edit__total--over .alloc-edit__total-status { color: var(--danger); }
+.alloc-edit__total--under .alloc-edit__bar > span,
+.alloc-edit__total--over .alloc-edit__bar > span { background: var(--danger); }
+
+/* Replace-on-save line, right above the buttons */
+.alloc-edit__warning {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .alloc-edit__months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .alloc-edit__manual {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* footer: lock note on the left, buttons on the right */
+.alloc-view__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.alloc-view__footer .actions {
+  margin-left: auto;          /* stays right even when there's no lock note */
+}
+
+.alloc-view__lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
