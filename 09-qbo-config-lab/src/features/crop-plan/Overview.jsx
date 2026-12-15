@@ -62,7 +62,7 @@ const KNOWN_RECOVERIES = [
     'refresh-catalog',  // 'refresh-catalog' - no UI state at all, refresh catalog to start crop plan UI
     'dismiss',      // close error dialog
     'refresh-coverage'  // closes the allocation dialogs and start coverage refresh
-]   
+]
 
 const RECOVERY_ACTION_LABEL = {
     'refresh': 'Refresh Crop Plan Data',
@@ -106,7 +106,7 @@ function Overview() {
     const requestNum = useRef(0)        // identify stale requests
     const readNum = useRef(0)           // identify stale reads
     const catalogReadNum = useRef(0)    // identify stale catalog read
-    const coverageReadNum = useRef(0)   // identify stale allocation coverage read 
+    const coverageReadNum = useRef(0)   // identify stale allocation coverage read
 
     // states
     //  catalog state
@@ -145,14 +145,17 @@ function Overview() {
 
     // field editor context: does the field user requested to edit match the current context? is it consistent to go ahead to enable edit?
     const subContextKey = `${clientId}|${forecastYear}` // partial context, client, year only
+    // latest client + year, readable from inside an in-flight write (EDIT-13)
+    const latestSubContextKey = useRef(subContextKey)
+    latestSubContextKey.current = subContextKey
     const contextKey = `${clientId}|${forecastYear}|${revisionId}`  // full context, client, year, revision
     const [editContext, setEditContext] = useState(null)    // on click, setEditContext({ contextkey, cropId, categoryKey })
     const canOpenEditDialog = editContext !== null && editContext.contextKey === contextKey
 
     // loaded crop plan context: should the crop plan being loaded? does loaded crop plan match the current URL?
-    const matchesCropPlanContext = 
-        loadedPlan?.clientId === clientId && 
-        loadedPlan?.forecastYear === forecastYear 
+    const matchesCropPlanContext =
+        loadedPlan?.clientId === clientId &&
+        loadedPlan?.forecastYear === forecastYear
 
     // loaded coverage context: badges show only when coverage belongs to the current client + year
     const matchesCoverageContext =
@@ -164,11 +167,11 @@ function Overview() {
     // adding crop
     //  start crop draft always set revision to 1 globally, changing revision deletes the draft, so you cannot directly add rev2 for a new crop, everything starts from rev1
     const [draftCrop, setDraftCrop] =  useState(null)   //  { subContextKey, cropId }
-    const visibleDraftCropId = 
-        draftCrop !== null && 
-        draftCrop.subContextKey === subContextKey && 
+    const visibleDraftCropId =
+        draftCrop !== null &&
+        draftCrop.subContextKey === subContextKey &&
         revisionId === "1"
-        ? draftCrop.cropId 
+        ? draftCrop.cropId
         : null
 
     const startCropEdit = (id) => {
@@ -213,7 +216,7 @@ function Overview() {
     //  loading new crop plan data once catalog data has been fetched
     useEffect(() => {
         if (catalog.status !== 'ready') return  //if catalog hasn't been successfully fetched, don't start crop plan data refresh
-        if (!clientId || !forecastYear) return 
+        if (!clientId || !forecastYear) return
 
         const load = async () => {
             const result = await refresh()
@@ -241,7 +244,7 @@ function Overview() {
 
     //  disable 'Esc' while system busy
     useEffect(()=>{
-        if (!isSystemBusy) return 
+        if (!isSystemBusy) return
         const blockEscape = (event) => {
             if (event.key==='Escape') event.preventDefault()
         }
@@ -251,7 +254,7 @@ function Overview() {
 
     // async functions
     const refreshCatalog = async () => {
-        const currentReadNum = ++catalogReadNum.current 
+        const currentReadNum = ++catalogReadNum.current
         setCatalog((prev) => ({
             ...prev,
             status: 'loading'
@@ -268,9 +271,9 @@ function Overview() {
 
             if (currentReadNum === catalogReadNum.current) {
                 setCatalog((prev) => ({
-                    ...prev, 
-                    status:'ready', 
-                    clients: clients, 
+                    ...prev,
+                    status:'ready',
+                    clients: clients,
                     categories: categories,
                     crops: crops,
                     revisions: revisions,
@@ -362,6 +365,10 @@ function Overview() {
         setSysState('pending')  // handled in try/catch branches, not in finally, as it requires different states
         const currentRequestNum = ++requestNum.current
         const refreshFn = recovery === "refresh-coverage" ? refreshCoverage : refresh
+        // refreshFn reads the client + year of this render; if the user has moved on by the
+        // time the write resolves, refreshing would load the old context over the new one
+        const startedInSubContext = subContextKey
+        const contextChanged = () => latestSubContextKey.current !== startedInSubContext
 
         // sending request
         try {
@@ -373,7 +380,18 @@ function Overview() {
                     title: "Previous Request Completed",
                     message: "An operation you stopped waiting for has since succeeded. Refresh the crop plan page when convenient to see the latest data"
                 })
-                return 
+                return
+            }
+
+            // the write succeeded, but the page now shows another client or year (EDIT-13):
+            // no refresh, no dialog in the new context; the new context already loaded its own data
+            if (contextChanged()) {
+                setSysState((current) => current === "pending" ? "idle" : current)
+                setNotice({
+                    title: "Previous Request Completed",
+                    message: "A change you made for another client or forecast year has been saved."
+                })
+                return
             }
 
             // refresh the data this write changed
@@ -401,6 +419,17 @@ function Overview() {
             // set error and use recovery classifier to determine recovery if the result is not stale
             if (currentRequestNum !== requestNum.current) return
             setSysState('idle')
+
+            // the write failed or its outcome is unknown, but the page now shows another
+            // client or year: report it without a dialog in the new context (EDIT-13)
+            if (contextChanged()) {
+                setNotice({
+                    title: "Previous Request Not Confirmed",
+                    message: "A change you made for another client or forecast year may not have been saved. Return to it to check before trying again."
+                })
+                return
+            }
+
             if (err instanceof ApiError && err.type === "non-retryable") {
                 setError({
                     type: "non-retryable",
@@ -448,7 +477,7 @@ function Overview() {
     // error handling
 
     const handleErrorRecovery = async () => {
-        if (error === null) return 
+        if (error === null) return
 
         if (recovery !== error.recovery) {
             setError({
@@ -517,21 +546,21 @@ function Overview() {
         // validate 'value' input
         if (value.trim() === '') {
             setError({
-                type: "validation", 
-                title: "Invalid Value", 
+                type: "validation",
+                title: "Invalid Value",
                 code: "INVALID_VALUE",
                 message: "Value cannot be missing or consist entirely of whitespace",
                 recovery: "return-to-edit"
             })
             return
-        } 
+        }
 
         const valueConverted = Number(value)
 
         if (!Number.isFinite(valueConverted)) {
             setError({
-                type: "validation", 
-                title: "Invalid Value", 
+                type: "validation",
+                title: "Invalid Value",
                 code: "INVALID_VALUE",
                 message: "Value must be numeric",
                 recovery: "return-to-edit"
@@ -539,8 +568,8 @@ function Overview() {
             return
         } else if (valueConverted < 0) {
             setError({
-                type: "validation", 
-                title: "Invalid Value", 
+                type: "validation",
+                title: "Invalid Value",
                 code: "INVALID_VALUE",
                 message: "Value must be non-negative",
                 recovery: "return-to-edit"
