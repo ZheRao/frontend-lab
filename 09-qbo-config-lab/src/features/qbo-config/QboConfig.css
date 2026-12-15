@@ -286,31 +286,6 @@
   gap: 12px;
 }
 
-.qbo-source__allocation {
-  flex-shrink: 0;                          /* long names wrap, the button doesn't */
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text-muted);
-  background: transparent;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.qbo-source__allocation:hover {
-  color: var(--text);
-  background: var(--surface-button);
-}
-
-.qbo-source__allocation:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
 
 
 /* ---------- Narrow screens ---------- */

@@ -102,3 +102,15 @@ const dateFormatter = new Intl.DateTimeFormat("en-CA", {
 export function formatDate(isoString) {
     return dateFormatter.format(new Date(isoString))
 }
+
+export function resolveCoverage (rows) {
+    if (!Array.isArray(rows)) return
+
+    const result = {}
+
+    for (const { crop_id } of rows) {
+        result[crop_id] = (result[crop_id] ?? 7) - 1
+    }
+
+    return result
+}

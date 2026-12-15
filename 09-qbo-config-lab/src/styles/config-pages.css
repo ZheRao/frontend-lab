@@ -420,3 +420,35 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Allocation button (QBO source tiles, crop cards) ---------- */
+.allocation-button {
+  flex-shrink: 0;                          /* long names wrap, the button doesn't */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.allocation-button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-button);
+}
+
+.allocation-button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.allocation-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}

@@ -5,19 +5,22 @@ import { useSearchParams, } from 'react-router'
 
 import {
     urlStates,
-    resolver
+    resolver,
+    resolveCoverage
 } from './helpers.js'
-
-// import { 
-//     getCropPlan,
-//     createRecord
-// } from './fakeApi.js'
 
 import {
     getCropPlan,
     createCropPlan,
     getCropPlanCategory
 } from './cropPlanApi.js'
+
+import { 
+    getCropAllocationCoverage, 
+    getCropAllocation,
+    putCropAllocation,
+    putCropAllocationAll
+} from '../monthly-allocation/cropAllocationApi.js'
 
 import CropCard from './CropCard.jsx'
 
@@ -39,9 +42,14 @@ import { getForecastYears } from '../forecast-years/forecastYearsApi.js'
 
 import { ApiError } from '../../ApiError.js'
 
-const KNOWN_RECOVERIES = ['refresh', 'return-to-edit', 'refresh-catalog'] // 'refresh'- for field editor: close error + field editor + refresh, reset edit context
-                                            // 'return-to-edit'- close error and return to field editor, draft/context preserved
-                                            // 'refresh-catalog' - no UI state at all, refresh catalog to start crop plan UI
+const KNOWN_RECOVERIES = [
+    'refresh',  // 'refresh'- for field editor: close error + field editor + refresh, reset edit context
+    'return-to-edit', // 'return-to-edit'- close error and return to field editor, draft/context preserved
+    'refresh-catalog',  // 'refresh-catalog' - no UI state at all, refresh catalog to start crop plan UI
+    'dismiss',      // close error dialog
+    'refresh-coverage'  // closes the allocation dialogs and start coverage refresh
+]   
+
 
 const CATALOG_REFRESH_FAILURE_ERROR = {
     type: "refresh",
@@ -55,7 +63,7 @@ const REFRESH_FAILURE_ERROR = {
     type: "refresh",
     code: "REFRESH_ERROR",
     title: "Crop Plan Failed to Load",
-    message: "The selected client's crop plan retrieval failed. Please try reloading again.",
+    message: "The selected client's crop plan, or monthly allocation coverage retrieval failed. Please try reloading again.",
     recovery: "refresh"
 }
 const UNKNOWN_ERROR = {
@@ -66,12 +74,21 @@ const UNKNOWN_ERROR = {
     recovery: "refresh"
 }
 
+const ALLOCATION_LOAD_FAILURE_ERROR = {
+    type: "dismiss",
+    code: "REFRESH_ERROR",
+    title: "Crop Allocation Failed to Load",
+    message: "The selected crop's allocation could not be retrieved. Click Allocation to try again.",
+    recovery: "dismiss"
+}
+
 function Overview() {
     // sync reference
     const requestLock = useRef(false)   // prevent duplicated mutation request
     const requestNum = useRef(0)        // identify stale requests
     const readNum = useRef(0)           // identify stale reads
     const catalogReadNum = useRef(0)    // identify stale catalog read
+    const coverageReadNum = useRef(0)   // identify stale allocation coverage read 
 
     // states
     //  catalog state
@@ -94,6 +111,9 @@ function Overview() {
     const isSystemBusy = (sysState === "loading" || sysState === "pending" || error !== null || catalog.status !== 'ready')
     //  notice state
     const [notice, setNotice] = useState(null)  // { id, title, message }
+    // allocation state
+    const [loadedCoverage, setLoadedCoverage] = useState(null)    // {client_id, forecast_year, rows}
+    const [allocationContext, setAllocationContext] = useState(null)    // {client_id, forecast_year, cropId}
 
     const [searchParams, setSearchParams] = useSearchParams()
 
@@ -243,7 +263,8 @@ function Overview() {
                     forecastYear,
                     rows
                 })
-                return 'succeeded'
+                const coverageResult = await refreshCoverage()
+                return coverageResult
             }
             return 'stale'
         } catch (err) {
@@ -258,12 +279,34 @@ function Overview() {
         }
     }
 
-    const runWrite = async (action) => {
+    const refreshCoverage = async () => {
+        const currentRead = ++coverageReadNum.current
+        setLoadedCoverage(null)
+        setAllocationContext(null)
+        try {
+            const rows = await getCropAllocationCoverage(clientId, forecastYear)
+            if (currentRead === coverageReadNum.current) {
+                setLoadedCoverage({
+                    client_id: clientId,
+                    forecast_year: forecastYear,
+                    rows
+                })
+                return 'succeeded'
+            }
+            return 'stale'
+        } catch (err) {
+            if (currentRead !== coverageReadNum.current) return 'stale'
+            return 'failed'
+        }
+    }
+
+    const runWrite = async (action, recovery = "refresh") => {
         if (sysState !== 'idle' || isSystemBusy || requestLock.current) return // safeguard against when system is not ready for a mutation
         // prepare system states
         requestLock.current = true  // handled in finally
         setSysState('pending')  // handled in try/catch branches, not in finally, as it requires different states
         const currentRequestNum = ++requestNum.current
+        const refreshFn = recovery === "refresh-coverage" ? refreshCoverage : refresh
 
         // sending request
         try {
@@ -279,7 +322,7 @@ function Overview() {
             }
 
             // refresh the crop plan data
-            const refreshResult = await refresh({ partOfWrite: true })
+            const refreshResult = await refreshFn({ partOfWrite: true })
             if (currentRequestNum !== requestNum.current) return    // if the request become stale during refresh, ignore
 
             if (refreshResult === 'succeeded') {
@@ -295,7 +338,7 @@ function Overview() {
                     code: "REFRESH_ERROR",
                     title: "Change Succeeded, Refresh Failed",
                     message: "Your change was confirmed by the server, but the updated list could not be retrieved.",
-                    recovery: "refresh"
+                    recovery: recovery
                 })
             }
 
@@ -325,6 +368,7 @@ function Overview() {
     // resolve raw data
     const data = matchesCropPlanContext ? loadedPlan.rows : []
     const resolvedData = currentUrlState !== 'valid' || !matchesCropPlanContext ? {} : resolver(data, Number(revisionId), catalog.revisions, catalog.categories)
+    const resolvedCropCoverage = resolvedData && resolveCoverage(loadedCoverage?.rows)
     const existingCrops = Object.keys(resolvedData)
     const cropCandidates = catalog.crops.filter((crop)=>(!existingCrops.includes(String(crop.id))))
     // look up values for eidting
@@ -591,12 +635,20 @@ function Overview() {
                                         <div className="crops__list">
                                             {visibleDraftCropId && (
                                                 <CropCard key={draftCrop.cropId} categories={catalog.categories} onFieldSelect={handleFieldSelect} fields={{}}
-                                                    crop={catalog.crops.find((crop)=>(crop.id===draftCrop.cropId))}
+                                                    crop={catalog.crops.find((crop)=>(crop.id===draftCrop.cropId))} numMissing={7}
                                                 />
                                             )}
                                             {Object.entries(resolvedData).map(([cropId, fields]) => {
                                                 const crop = catalog.crops.find((crop) => crop.id === Number(cropId))
-                                                return <CropCard key={cropId} crop={crop} fields={fields} categories={catalog.categories} onFieldSelect={handleFieldSelect} />
+                                                return (
+                                                    <CropCard key={cropId} crop={crop} fields={fields} categories={catalog.categories} onFieldSelect={handleFieldSelect} 
+                                                        numMissing={
+                                                            resolvedCropCoverage === undefined  
+                                                                ? undefined
+                                                                : resolvedCropCoverage[cropId] ?? 7   
+                                                        }
+                                                    />
+                                                )
                                             })}
                                         </div>
                                         
