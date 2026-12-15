@@ -1,6 +1,6 @@
 // features/crop-plan/Overview.jsx
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useSearchParams, } from 'react-router'
 
 import {
@@ -15,18 +15,18 @@ import {
     getCropPlanCategory
 } from './cropPlanApi.js'
 
-import { 
-    getCropAllocationCoverage, 
-    getCropAllocation,
+import {
+    getCropAllocationCoverage,
     putCropAllocation,
     putCropAllocationAll
 } from '../monthly-allocation/cropAllocationApi.js'
 
 import CropCard from './CropCard.jsx'
+import { CropAllocationDialog } from './CropAllocationDialog.jsx'
 
 import './CropPlan.css'
 
-import { 
+import {
     PendingDialog,
     SuccessDialog,
 } from '../../Dialogs.jsx'
@@ -42,6 +42,20 @@ import { getForecastYears } from '../forecast-years/forecastYearsApi.js'
 
 import { ApiError } from '../../ApiError.js'
 
+// The 7 financial sources a crop allocates to. Sources are seeded, not configurable,
+// and don't map one-to-one onto crop plan categories, so they're fixed here rather
+// than fetched. Ids must match the seeded `sources` table; the order is the tab
+// order, and the first entry is the default tab (D2).
+const CROP_ALLOCATION_SOURCES = [
+    { id: 1,  name: 'Current production' },   // CROPS — CURRENT YEAR CROP SALES
+    { id: 2,  name: 'Prior inventory' },      // CROPS — OPENING INVENTORY SALES
+    { id: 11, name: 'Chemical' },             // CHEMICAL
+    { id: 12, name: 'Fertilizer' },           // FERTILIZER
+    { id: 18, name: 'Fuel' },                 // FUEL AND OIL
+    { id: 34, name: 'Rent' },                 // RENT (LAND)
+    { id: 13, name: 'Seed' },                 // SEED PURCHASES
+]
+
 const KNOWN_RECOVERIES = [
     'refresh',  // 'refresh'- for field editor: close error + field editor + refresh, reset edit context
     'return-to-edit', // 'return-to-edit'- close error and return to field editor, draft/context preserved
@@ -50,6 +64,10 @@ const KNOWN_RECOVERIES = [
     'refresh-coverage'  // closes the allocation dialogs and start coverage refresh
 ]   
 
+const RECOVERY_ACTION_LABEL = {
+    'refresh': 'Refresh Crop Plan Data',
+    'refresh-coverage': 'Refresh Allocation Coverage',
+}
 
 const CATALOG_REFRESH_FAILURE_ERROR = {
     type: "refresh",
@@ -63,7 +81,7 @@ const REFRESH_FAILURE_ERROR = {
     type: "refresh",
     code: "REFRESH_ERROR",
     title: "Crop Plan Failed to Load",
-    message: "The selected client's crop plan, or monthly allocation coverage retrieval failed. Please try reloading again.",
+    message: "The selected client's crop plan could not be retrieved. Please try reloading again.",
     recovery: "refresh"
 }
 const UNKNOWN_ERROR = {
@@ -112,8 +130,10 @@ function Overview() {
     //  notice state
     const [notice, setNotice] = useState(null)  // { id, title, message }
     // allocation state
-    const [loadedCoverage, setLoadedCoverage] = useState(null)    // {client_id, forecast_year, rows}
-    const [allocationContext, setAllocationContext] = useState(null)    // {client_id, forecast_year, cropId}
+    //  coverage: null while loading, else { status: 'ready' | 'error', client_id, forecast_year, rows }
+    //  it never touches sysState: a coverage load or failure doesn't block the page (COV-1, COV-4)
+    const [loadedCoverage, setLoadedCoverage] = useState(null)
+    const [allocationContext, setAllocationContext] = useState(null)    // { clientId, forecastYear, cropId }, URL strings + numeric crop id
 
     const [searchParams, setSearchParams] = useSearchParams()
 
@@ -133,6 +153,13 @@ function Overview() {
     const matchesCropPlanContext = 
         loadedPlan?.clientId === clientId && 
         loadedPlan?.forecastYear === forecastYear 
+
+    // loaded coverage context: badges show only when coverage belongs to the current client + year
+    const matchesCoverageContext =
+        loadedCoverage?.client_id === clientId &&
+        loadedCoverage?.forecast_year === forecastYear
+    const coverageReady = matchesCoverageContext && loadedCoverage.status === 'ready'
+    const coverageFailed = matchesCoverageContext && loadedCoverage.status === 'error'
 
     // adding crop
     //  start crop draft always set revision to 1 globally, changing revision deletes the draft, so you cannot directly add rev2 for a new crop, everything starts from rev1
@@ -165,6 +192,11 @@ function Overview() {
         rawRevisionId: revisionId,
         revisionList: validRevisionId
     })
+    // coverage depends on client + year only (COV-6, COV-10)
+    const isValidSubContext =
+        clientId !== null && forecastYear !== null &&
+        validClientId.includes(Number(clientId)) &&
+        forecastYears.includes(Number(forecastYear))
 
     // effects
     //  initial load of catalog data
@@ -185,13 +217,27 @@ function Overview() {
 
         const load = async () => {
             const result = await refresh()
-            
+
             if (result === 'failed') {
                 setError(REFRESH_FAILURE_ERROR)
             }
         }
         load()
     }, [catalog.status, clientId, forecastYear])
+
+    //  coverage: its own load on client + year, independent of the crop plan load.
+    //  A revision-only change doesn't trigger it (COV-10). Failure is non-blocking (COV-4).
+    useEffect(() => {
+        if (catalog.status !== 'ready') return
+        if (!isValidSubContext) return
+        refreshCoverage()
+    }, [catalog.status, clientId, forecastYear])
+
+    //  any context change closes an open allocation session; a revision-only change
+    //  doesn't go through refreshCoverage, so it needs this (VIEW-10)
+    useEffect(() => {
+        setAllocationContext(null)
+    }, [revisionId])
 
     //  disable 'Esc' while system busy
     useEffect(()=>{
@@ -247,6 +293,7 @@ function Overview() {
         }
     }
 
+    // crop plan only; coverage has its own load (CP-1: crop field writes don't refetch coverage)
     const refresh = async ({ partOfWrite = false } = {}) => {
         const currentRead = ++readNum.current
         setEditContext(null)    // when refreshing, always reset edit context for field editor
@@ -263,8 +310,7 @@ function Overview() {
                     forecastYear,
                     rows
                 })
-                const coverageResult = await refreshCoverage()
-                return coverageResult
+                return 'succeeded'
             }
             return 'stale'
         } catch (err) {
@@ -275,10 +321,12 @@ function Overview() {
                 // if this is part of mutation, the state will be set to 'success', so shouldn't set it to 'idle'
                 setSysState('idle') // if there's error, system is still busy because error !== null, reset system state to idle
             }
-            
+
         }
     }
 
+    // Never touches sysState and ignores its argument (runWrite passes { partOfWrite }).
+    // Every call closes the allocation session first (COV-11).
     const refreshCoverage = async () => {
         const currentRead = ++coverageReadNum.current
         setLoadedCoverage(null)
@@ -287,6 +335,7 @@ function Overview() {
             const rows = await getCropAllocationCoverage(clientId, forecastYear)
             if (currentRead === coverageReadNum.current) {
                 setLoadedCoverage({
+                    status: 'ready',
                     client_id: clientId,
                     forecast_year: forecastYear,
                     rows
@@ -296,6 +345,12 @@ function Overview() {
             return 'stale'
         } catch (err) {
             if (currentRead !== coverageReadNum.current) return 'stale'
+            setLoadedCoverage({
+                status: 'error',
+                client_id: clientId,
+                forecast_year: forecastYear,
+                rows: null
+            })
             return 'failed'
         }
     }
@@ -321,7 +376,7 @@ function Overview() {
                 return 
             }
 
-            // refresh the crop plan data
+            // refresh the data this write changed
             const refreshResult = await refreshFn({ partOfWrite: true })
             if (currentRequestNum !== requestNum.current) return    // if the request become stale during refresh, ignore
 
@@ -337,14 +392,14 @@ function Overview() {
                     type: "refresh",
                     code: "REFRESH_ERROR",
                     title: "Change Succeeded, Refresh Failed",
-                    message: "Your change was confirmed by the server, but the updated list could not be retrieved.",
+                    message: "Your change was confirmed by the server, but the updated data could not be retrieved.",
                     recovery: recovery
                 })
             }
 
         } catch(err) {
             // set error and use recovery classifier to determine recovery if the result is not stale
-            if (currentRequestNum !== requestNum.current) return 
+            if (currentRequestNum !== requestNum.current) return
             setSysState('idle')
             if (err instanceof ApiError && err.type === "non-retryable") {
                 setError({
@@ -355,7 +410,10 @@ function Overview() {
                     recovery: "return-to-edit"
                 })
             } else {
-                setError(UNKNOWN_ERROR)
+                setError({
+                    ...UNKNOWN_ERROR,
+                    recovery            // 'refresh' for crop plan writes, 'refresh-coverage' for allocation writes
+                })
             }
         } finally {
             // reset request lock only if this request is not stale
@@ -368,8 +426,9 @@ function Overview() {
     // resolve raw data
     const data = matchesCropPlanContext ? loadedPlan.rows : []
     const resolvedData = currentUrlState !== 'valid' || !matchesCropPlanContext ? {} : resolver(data, Number(revisionId), catalog.revisions, catalog.categories)
-    const resolvedCropCoverage = resolvedData && resolveCoverage(loadedCoverage?.rows)
+    const resolvedCropCoverage = coverageReady ? resolveCoverage(loadedCoverage.rows) : undefined   // undefined → no badges
     const existingCrops = Object.keys(resolvedData)
+    const persistedCropIds = existingCrops.map(Number)   // drafts are never in resolvedData (EDIT-6)
     const cropCandidates = catalog.crops.filter((crop)=>(!existingCrops.includes(String(crop.id))))
     // look up values for eidting
     const editingCrop = editContext === null ? undefined : catalog.crops.find((crop)=>(crop.id===editContext.cropId))
@@ -378,6 +437,13 @@ function Overview() {
 
     // transform catelog data
     const sortedRevisions = [...catalog.revisions].sort((a,b )=> a.revision_order - b.revision_order)
+
+    // allocation session: only shown while it belongs to the current client + year
+    const canShowAllocation =
+        allocationContext !== null &&
+        currentUrlState === 'valid' &&
+        allocationContext.clientId === clientId &&
+        allocationContext.forecastYear === forecastYear
 
     // error handling
 
@@ -395,7 +461,7 @@ function Overview() {
             return
         }
 
-        // close error dialog
+        // close error dialog ('dismiss' and 'return-to-edit' need nothing more)
         setError(null)
 
         // if recover requires refresh, execute refresh
@@ -411,6 +477,9 @@ function Overview() {
             if (result === 'failed') {
                 setError(CATALOG_REFRESH_FAILURE_ERROR)
             }
+        } else if (recovery === 'refresh-coverage') {
+            // closes the session (EDIT-10); a failure here stays non-blocking (COV-4)
+            await refreshCoverage()
         }
     }
 
@@ -490,13 +559,66 @@ function Overview() {
         }))
 
     }
-    
+
+    //  allocation handlers
+    //  opening: guarded, and the requested client + year must match the URL (VIEW-9)
+    const handleAllocationOpen = ({ clientId: requestedClientId, forecastYear: requestedYear, cropId }) => {
+        if (isSystemBusy || allocationContext !== null) return
+        if (currentUrlState !== 'valid') return
+        if (requestedClientId !== clientId || requestedYear !== forecastYear) return
+        setAllocationContext({ clientId: requestedClientId, forecastYear: requestedYear, cropId })
+    }
+
+    //  stable identities, so the dialog's load effect never re-runs because of them
+    const closeAllocation = useCallback(() => setAllocationContext(null), [])
+    const handleAllocationLoadError = useCallback(() => setError(ALLOCATION_LOAD_FAILURE_ERROR), [])   // VIEW-5: dialog already closed the session
+
+    //  invalid draft: no request, the edit dialog keeps its draft (EDIT-7)
+    const handleAllocationValidationError = (message) => {
+        setError({
+            type: "validation",
+            title: "Invalid Allocation",
+            code: "INVALID_ALLOCATION",
+            message,
+            recovery: "return-to-edit"
+        })
+    }
+
+    //  the only PUT handler for crop allocation (EDIT-5, EDIT-6)
+    const handleCropAllocationSave = async ({ sourceId, applyToAll, month_ids, percs }) => {
+        if (sysState !== 'idle' || isSystemBusy || requestLock.current) return
+        if (!canShowAllocation) return
+        const { cropId } = allocationContext
+
+        if (applyToAll) {
+            await runWrite(() => putCropAllocationAll({
+                client_id: Number(clientId),
+                forecast_year: Number(forecastYear),
+                crop_ids: persistedCropIds,
+                source_id: sourceId,
+                month_ids,
+                percs
+            }), "refresh-coverage")
+        } else {
+            await runWrite(() => putCropAllocation({
+                client_id: Number(clientId),
+                forecast_year: Number(forecastYear),
+                crop_id: cropId,
+                source_id: sourceId,
+                month_ids,
+                percs
+            }), "refresh-coverage")
+        }
+        // success: runWrite → refreshCoverage → allocationContext = null, both dialogs unmount (EDIT-8)
+        // rejection: nothing refreshed; the session and draft stay (EDIT-9)
+    }
+
 
     return (
         <div>
             {catalog.status !== 'ready' ? (
                 <div>
-                    <PendingDialog 
+                    <PendingDialog
                         open={catalog.status==='loading'}
                         label='Initializing ...'
                     />
@@ -523,30 +645,30 @@ function Overview() {
                             <div className="context__selectors">
                                 <div className="control">
                                     <label htmlFor="client" className="control__label">Client</label>
-                                    <select 
+                                    <select
                                         id="client"
                                         className="control__select"
-                                        value={clientId ?? ""} 
+                                        value={clientId ?? ""}
                                         onChange={(event) => updateContext("client", event.target.value)}
                                     >
                                         <option value="" disabled>Please select a client</option>
                                         {catalog.clients.map((client) => (
-                                            <option 
+                                            <option
                                                 key={client.id}
                                                 value={String(client.id)}
                                             >
                                                 {client.name}
                                             </option>
                                         ))}
-                                    </select>                        
+                                    </select>
                                 </div>
 
                                 <div className="control">
                                     <label htmlFor="year" className="control__label">Forecast year</label>
-                                    <select 
+                                    <select
                                         id="year"
                                         className="control__select"
-                                        value={forecastYear ?? ""} 
+                                        value={forecastYear ?? ""}
                                         onChange={(event) => updateContext("year", event.target.value)}
                                     >
                                         <option value="" disabled>Please select a forecast year</option>
@@ -568,13 +690,13 @@ function Overview() {
                                         </p>
                                     </div>
                                     <div className="revision-group" role="group" aria-labelledby='revision-label'>
-                                        {(Object.keys(resolvedData).length === 0 
+                                        {(Object.keys(resolvedData).length === 0
                                             ? sortedRevisions.filter((rev) => rev.revision_order === 1)
                                             : sortedRevisions
                                         ).map((rev) => {
-                                            const isSelected = String(rev.id) === revisionId 
+                                            const isSelected = String(rev.id) === revisionId
                                             return (
-                                                <button 
+                                                <button
                                                     key={rev.id}
                                                     type="button"
                                                     className={isSelected ? "revision-button revision-button--selected" : "revision-button"}
@@ -607,7 +729,7 @@ function Overview() {
                                 <section className="crops" aria-labelledby="crops-title">
                                     <div className="crops__header">
                                         <h2 id="crops-title" className="crops__title">Crops</h2>
-                                        <select 
+                                        <select
                                             id="crop"
                                             className="btn btn-secondary add-crop"
                                             value=""
@@ -626,32 +748,55 @@ function Overview() {
                                                     {crop.name}
                                                 </option>
                                             ))}
-                                        </select>   
+                                        </select>
                                     </div>
+
+                                    {/* non-blocking: badges are hidden, everything else works (COV-4) */}
+                                    {coverageFailed && (
+                                        <p className="crops__coverage-error" role="status">
+                                            Allocation coverage couldn't be loaded, so missing-allocation badges are hidden.
+                                        </p>
+                                    )}
 
                                     {Object.keys(resolvedData).length === 0  && visibleDraftCropId===null ? (
                                         <p className="workspace__message">No crops configured for this year yet.</p>
                                     ) : (
                                         <div className="crops__list">
                                             {visibleDraftCropId && (
-                                                <CropCard key={draftCrop.cropId} categories={catalog.categories} onFieldSelect={handleFieldSelect} fields={{}}
-                                                    crop={catalog.crops.find((crop)=>(crop.id===draftCrop.cropId))} numMissing={7}
+                                                <CropCard
+                                                    key={draftCrop.cropId}
+                                                    categories={catalog.categories}
+                                                    onFieldSelect={handleFieldSelect}
+                                                    fields={{}}
+                                                    crop={catalog.crops.find((crop)=>(crop.id===draftCrop.cropId))}
+                                                    numMissing={undefined}      /* drafts: no badge, no allocation (COV-3) */
                                                 />
                                             )}
                                             {Object.entries(resolvedData).map(([cropId, fields]) => {
                                                 const crop = catalog.crops.find((crop) => crop.id === Number(cropId))
                                                 return (
-                                                    <CropCard key={cropId} crop={crop} fields={fields} categories={catalog.categories} onFieldSelect={handleFieldSelect} 
+                                                    <CropCard
+                                                        key={cropId}
+                                                        crop={crop}
+                                                        fields={fields}
+                                                        categories={catalog.categories}
+                                                        onFieldSelect={handleFieldSelect}
                                                         numMissing={
-                                                            resolvedCropCoverage === undefined  
+                                                            resolvedCropCoverage === undefined
                                                                 ? undefined
-                                                                : resolvedCropCoverage[cropId] ?? 7   
+                                                                : resolvedCropCoverage[cropId] ?? CROP_ALLOCATION_SOURCES.length
                                                         }
+                                                        allocationDisabled={isSystemBusy}
+                                                        onAllocationOpen={() => handleAllocationOpen({
+                                                            clientId,
+                                                            forecastYear,
+                                                            cropId: Number(cropId)
+                                                        })}
                                                     />
                                                 )
                                             })}
                                         </div>
-                                        
+
                                     )}
                                 </section>
                             )
@@ -660,7 +805,7 @@ function Overview() {
 
                     {/* field editor  */}
                     {canOpenEditDialog && (
-                        <FieldEditModal 
+                        <FieldEditModal
                             open={canOpenEditDialog}
                             onModalClose={() => setEditContext(null)}
                             onRequestSubmit={handleFieldSubmit}
@@ -671,6 +816,24 @@ function Overview() {
                             isBusy={isSystemBusy}
                             allClients={catalog.clients}
                             allRevisions={catalog.revisions}
+                        />
+                    )}
+
+                    {/* crop allocation session: a fresh instance per client + year + crop */}
+                    {canShowAllocation && (
+                        <CropAllocationDialog
+                            key={`${allocationContext.clientId}|${allocationContext.forecastYear}|${allocationContext.cropId}`}
+                            clientId={Number(allocationContext.clientId)}
+                            forecastYear={Number(allocationContext.forecastYear)}
+                            cropId={allocationContext.cropId}
+                            clientName={catalog.clients.find((client) => String(client.id) === allocationContext.clientId)?.name}
+                            cropName={catalog.crops.find((crop) => crop.id === allocationContext.cropId)?.name}
+                            sources={CROP_ALLOCATION_SOURCES}
+                            isSystemBusy={isSystemBusy}
+                            onClose={closeAllocation}
+                            onLoadError={handleAllocationLoadError}
+                            onSave={handleCropAllocationSave}
+                            onValidationError={handleAllocationValidationError}
                         />
                     )}
 
@@ -691,7 +854,7 @@ function Overview() {
                         open={error !== null}
                         title={error?.title}
                         message={error?.message}
-                        actionLabel={error?.recovery==='refresh' ? 'Refresh Crop Plan Data' : 'Close'}
+                        actionLabel={RECOVERY_ACTION_LABEL[error?.recovery] ?? 'Close'}
                         onAction={handleErrorRecovery}
                     />
                 </div>

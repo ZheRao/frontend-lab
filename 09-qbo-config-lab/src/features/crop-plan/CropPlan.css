@@ -139,3 +139,286 @@
   color: var(--text);
   font-weight: 400;
 }
+
+/* =========================================================
+   Append to CropPlan.css — crop allocation dialog
+   Builds on global.css (dialog, btn, input, spinner) and
+   config-pages.css (field-dialog header, revision pills,
+   control label). .missing-badge is already in CropPlan.css.
+   ========================================================= */
+
+/* Non-blocking coverage failure, under the Crops header */
+.crops__coverage-error {
+  margin: -4px 0 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* A little wider than dialog--wide so the 4-column grid breathes */
+.dialog--crop-alloc {
+  width: min(680px, calc(100% - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+/* View / Edit tag beside the title */
+.crop-alloc__mode-tag {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-button);
+  border-radius: var(--radius-pill);
+}
+
+/* Loading: spinner centred where the view will appear */
+.crop-alloc__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 0;
+}
+
+/* ---------- Source tabs ---------- */
+.crop-alloc__sources {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.crop-alloc__sources .revision-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.crop-alloc__sources .revision-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Red dot on a tab whose source has no schedule */
+.crop-alloc__tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+/* ---------- Selected source ---------- */
+.crop-alloc__section {
+  display: grid;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.crop-alloc__section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.crop-alloc__source-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.crop-alloc__saved {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* Empty state for an unconfigured source */
+.crop-alloc__empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+/* ---------- 12-month grid: view, even, spread and manual share it ---------- */
+.crop-alloc__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.crop-alloc__cell {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  text-align: left;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.crop-alloc__cell-label {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.crop-alloc__cell-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 0% months recede */
+.crop-alloc__cell--zero .crop-alloc__cell-value {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+/* Spread: the whole cell is the toggle */
+.crop-alloc__cell--toggle {
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.crop-alloc__cell--toggle:hover:not(:disabled) {
+  border-color: var(--text-faint);
+}
+
+.crop-alloc__cell--toggle:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.crop-alloc__cell--toggle:not(.crop-alloc__cell--on) .crop-alloc__cell-value {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+/* Round check, filled when the month is on */
+.crop-alloc__check {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+}
+
+.crop-alloc__cell--on .crop-alloc__check {
+  color: var(--text-on-light);
+  background: var(--light);
+  border-color: var(--light);
+}
+
+/* Manual: the input fills the cell */
+.crop-alloc__input {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Total ---------- */
+.crop-alloc__total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.crop-alloc__total-label {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.crop-alloc__total-value {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.crop-alloc__total--complete .crop-alloc__total-value { color: var(--success); }
+.crop-alloc__total--under .crop-alloc__total-value,
+.crop-alloc__total--over .crop-alloc__total-value { color: var(--text); }
+
+/* ---------- Edit: scope and replace line ---------- */
+.crop-alloc__edit {
+  display: grid;
+  gap: 14px;
+}
+
+.crop-alloc__scope {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.crop-alloc__apply {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+/* Same round checkbox as the Add Sources dialog */
+.crop-alloc__apply-check {
+  appearance: none;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+  background: transparent center / 12px no-repeat;
+  cursor: pointer;
+}
+
+.crop-alloc__apply-check:checked {
+  background-color: var(--light);
+  border-color: var(--light);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.5 3.6' fill='none' stroke='%230a0a0a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.crop-alloc__apply-check:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.crop-alloc__replace {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+/* Screen-reader-only text (move to global.css if another page needs it) */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  .crop-alloc__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

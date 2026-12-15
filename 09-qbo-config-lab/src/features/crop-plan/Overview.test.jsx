@@ -25,12 +25,19 @@ vi.mock('../clients/clientApi.js', () => ({ getClients: vi.fn() }))
 vi.mock('../crops/cropsApi.js', () => ({ getCrops: vi.fn() }))
 vi.mock('../revisions/revisionsApi.js', () => ({ getRevisions: vi.fn() }))
 vi.mock('../forecast-years/forecastYearsApi.js', () => ({ getForecastYears: vi.fn() }))
+vi.mock('../monthly-allocation/cropAllocationApi.js', () => ({
+    getCropAllocationCoverage: vi.fn(),
+    getCropAllocation: vi.fn(),
+    putCropAllocation: vi.fn(),
+    putCropAllocationAll: vi.fn(),
+}))
 
 import { getCropPlan, createCropPlan, getCropPlanCategory } from './cropPlanApi.js'
 import { getClients } from '../clients/clientApi.js'
 import { getCrops } from '../crops/cropsApi.js'
 import { getRevisions } from '../revisions/revisionsApi.js'
 import { getForecastYears } from '../forecast-years/forecastYearsApi.js'
+import { getCropAllocationCoverage } from '../monthly-allocation/cropAllocationApi.js'
 
 // ---------------------------------------------------------------------------
 // <dialog> stub (jsdom has no showModal/close)
@@ -141,6 +148,7 @@ beforeEach(() => {
     getCropPlanCategory.mockResolvedValue(catalogs.categories)
     getCropPlan.mockImplementation(async (clientId) => plans[clientId] ?? [])
     createCropPlan.mockImplementation(async (body) => ({ ...planRow(), ...body }))
+    getCropAllocationCoverage.mockResolvedValue([])
 })
 
 afterEach(() => {

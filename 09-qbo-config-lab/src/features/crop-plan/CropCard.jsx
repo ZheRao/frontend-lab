@@ -4,22 +4,33 @@ import { CalendarRange } from "lucide-react"
 import { cardGroups } from "./sampleData"
 import CropField from './CropField'
 
-function CropCard ({ crop, fields, categories, onFieldSelect, numMissing }) {
+// numMissing: undefined = coverage not available (loading, failed, or a draft) → no badge
+// onAllocationOpen / allocationDisabled: only used on persisted crops
+function CropCard ({ crop, fields, categories, onFieldSelect, numMissing, onAllocationOpen, allocationDisabled }) {
+    const isDraft = Object.keys(fields).length === 0
+    const showMissing = numMissing !== undefined && numMissing > 0
+
     return (
         <section className="crop-card">
             <header className="crop-card__header">
                 <h3 className="crop-card__name">{crop.name}</h3>
-                {Object.keys(fields).length===0 ? (
+                {isDraft ? (
+                    // drafts can't open allocation and show no badge (COV-3)
                     <span className="history-entry__badge">Draft</span>
                 ): (
                     <div className="crop-card__actions">
-                        {numMissing !== 0 && (
+                        {showMissing && (
                             <span className="missing-badge">
                                 {`${numMissing} missing`}
                             </span>
                         )}
-                        <button type="button" className="allocation-button allocation-button--lg">
-                            <CalendarRange size={14} aria-hidden="true" />
+                        <button
+                            type="button"
+                            className="allocation-button allocation-button--lg"
+                            onClick={onAllocationOpen}
+                            disabled={allocationDisabled}
+                        >
+                            <CalendarRange size={16} aria-hidden="true" />
                             Allocation
                         </button>
                     </div>
@@ -51,4 +62,3 @@ function CropCard ({ crop, fields, categories, onFieldSelect, numMissing }) {
 }
 
 export default CropCard
-
