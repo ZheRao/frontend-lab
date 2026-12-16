@@ -1,12 +1,14 @@
 import { unknownMutationOutcome, ApiError } from "../../ApiError"
 
-const baseURL = 'http://127.0.0.1:8000'
+import { baseURL, } from "../config"
 
 const isValidClient = (client) => 
     Number.isInteger(client?.id) && 
     client.id > 0 && 
     typeof client?.name === "string" && 
-    typeof client?.modified_by === "string"
+    typeof client?.modified_by === "string" && 
+    Number.isInteger(client?.fiscal_year_end) && 
+    client.fiscal_year_end >= 1 && client.fiscal_year_end <= 12
 
 const isValidErrorData = (data, error_code) => 
     (data?.detail?.code === error_code) &&
@@ -37,7 +39,7 @@ export async function getClients() {
 
 }
 
-export async function createClient(name) {
+export async function createClient(name, fiscalYearEnd) {
     let response 
     let data
 
@@ -49,7 +51,7 @@ export async function createClient(name) {
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({name})
+                body: JSON.stringify({ name, fiscal_year_end: fiscalYearEnd })
             }
         )
 
@@ -81,6 +83,12 @@ export async function createClient(name) {
                 "INVALID_CLIENT_NAME",
                 data.detail.message
             )
+        } else if (isValidErrorData(data, "INVALID_FISCAL_YEAR_END")) {
+            throw new ApiError(
+                "non-retryable",
+                "INVALID_FISCAL_YEAR_END",
+                data.detail.message
+            )
         } else {
             throw unknownMutationOutcome()
         }
@@ -99,7 +107,7 @@ export async function createClient(name) {
     }
 }
 
-export async function editClient(clientId, name) {
+export async function editClient(clientId, name, fiscalYearEnd) {
     let response
     let data
 
@@ -111,7 +119,7 @@ export async function editClient(clientId, name) {
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({name})
+                body: JSON.stringify({ name, fiscal_year_end: fiscalYearEnd })
             }
         )
 
@@ -141,6 +149,12 @@ export async function editClient(clientId, name) {
             throw new ApiError(
                 "non-retryable",
                 "INVALID_CLIENT_NAME",
+                data.detail.message
+            )
+        } else if (isValidErrorData(data, "INVALID_FISCAL_YEAR_END")) {
+            throw new ApiError(
+                "non-retryable",
+                "INVALID_FISCAL_YEAR_END",
                 data.detail.message
             )
         } else {

@@ -21,6 +21,7 @@ import {
 } from './clientApi.js'
 
 import { ApiError } from "../../ApiError"
+import { DEFAULT_FISCAL_YEAR_END, MONTH_ABBR } from '../config.js'
 
 const KNOWN_RECOVERIES = ['return-to-draft', 'return-to-table', 'refresh']
 
@@ -93,13 +94,13 @@ function ClientManagement() {
   // methods for entering different workflow modes
   const enterAdd = () => {
     if (!canEnterAction) return   // guard against being called while another workflow is active
-    setDraft({name: ''})
+    setDraft({ name: '', fiscal_year_end: DEFAULT_FISCAL_YEAR_END })
     setWorkflow('add')
   }
   const enterEdit = (client) => {
     if (!canEnterAction) return   // extra safe guard
     setClientId(client.id)
-    setDraft({name: client.name})
+    setDraft({ name: client.name, fiscal_year_end: client.fiscal_year_end })
     setWorkflow('edit')
   }
   const enterDelete = (client) => {
@@ -236,10 +237,10 @@ function ClientManagement() {
     }
 
     if (workflow==='add') {
-      await runWrite(()=>createClient(draft.name))
+      await runWrite(()=>createClient(draft.name, draft.fiscal_year_end))
       
     } else if (workflow==='edit') {
-      await runWrite(()=>editClient(clientId, draft.name))
+      await runWrite(()=>editClient(clientId, draft.name, draft.fiscal_year_end))
     } else {
       console.log('Error in submitting modification, not add nor edit')
     }

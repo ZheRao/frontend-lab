@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { DEFAULT_FISCAL_YEAR_END, MONTH_ABBR } from '../config'
 
 export function ModifyClientModal( { open, title, draft, setDraft, onSave, onClose, isPending } ) {
     const dialogRef = useRef(null)
@@ -28,6 +29,18 @@ export function ModifyClientModal( { open, title, draft, setDraft, onSave, onClo
                     disabled={isPending}
                     onChange={(event)=>setDraft((prev)=>({...prev, name:event.target.value}))}
                     />
+                </label>
+                <label className="field">
+                    Fiscal Year End:
+                    <select className="input"
+                        value={draft?.fiscal_year_end ?? DEFAULT_FISCAL_YEAR_END}
+                        disabled={isPending}
+                        onChange={(event) => setDraft((prev) => ({...prev, fiscal_year_end: Number(event.target.value)}))}
+                    >
+                        {Object.entries(MONTH_ABBR).map(([id, abbr]) => (
+                            <option key={id} value={id}>{abbr}</option>
+                        ))}
+                    </select>
                 </label>
                 <div className="actions">
                     <button type="submit" className="btn btn-primary" disabled={isPending}>

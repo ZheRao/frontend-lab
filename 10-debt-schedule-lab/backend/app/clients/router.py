@@ -32,7 +32,7 @@ def get_client():
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=Client)
 def create_client(payload: ClientModifyRequest, user: str = Depends(current_user)):
-    result = append_client(config.DB_PATH, name=payload.name, modified_by=user)
+    result = append_client(config.DB_PATH, name=payload.name, fiscal_year_end=payload.fiscal_year_end, modified_by=user)
 
     if result[OUTCOME]==OutcomeKind.CREATED:
         return result[RESULT]
@@ -60,13 +60,21 @@ def create_client(payload: ClientModifyRequest, user: str = Depends(current_user
                 "message": "Client name cannot be empty or consist only of whitespace."
             }
         )
+    elif result[OUTCOME]==OutcomeKind.INVALID_VALUE:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "INVALID_FISCAL_YEAR_END",
+                "message": "Client's fiscal year end month must be between Jan(1) and Dec(12)"
+            }
+        )
 
     raise RuntimeError("Unrecognized business outcome")
 
 
 @router.patch("/{client_id}", response_model=Client, status_code=status.HTTP_200_OK)
 def update_client(client_id: int, payload: ClientModifyRequest, user: str = Depends(current_user)):
-    result = modify_client(config.DB_PATH, client_id, payload.name, modified_by=user)
+    result = modify_client(config.DB_PATH, client_id, payload.name, fiscal_year_end=payload.fiscal_year_end, modified_by=user)
 
     if result[OUTCOME] == OutcomeKind.UPDATED:
         return result[RESULT]
@@ -100,6 +108,14 @@ def update_client(client_id: int, payload: ClientModifyRequest, user: str = Depe
             detail={
                 "code": "SERVICE_BUSY",
                 "message": "The backend is currently unavailable, please try again in a few seconds."
+            }
+        )
+    elif result[OUTCOME]==OutcomeKind.INVALID_VALUE:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "INVALID_FISCAL_YEAR_END",
+                "message": "Client's fiscal year end month must be between Jan(1) and Dec(12)"
             }
         )
     raise RuntimeError("Unrecognized business outcome")

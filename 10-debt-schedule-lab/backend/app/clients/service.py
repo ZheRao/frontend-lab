@@ -9,7 +9,7 @@ import time
 
 def client_list(db_path:str) -> dict[str,list[dict[str,str|int]]|str]:
     query = """
-        SELECT id, name, modified_by
+        SELECT id, name, fiscal_year_end, modified_by
         FROM clients
         ORDER BY name
     """
@@ -33,21 +33,25 @@ def client_list(db_path:str) -> dict[str,list[dict[str,str|int]]|str]:
         }
 
 
-def append_client(db_path:str, name: str, modified_by: str) -> dict[str, dict[str,str|int]|str]:
+def append_client(db_path:str, name: str, fiscal_year_end:int, modified_by: str) -> dict[str, dict[str,str|int]|str]:
     name_standardized = string_normalize(name)
     if name_standardized == "":
         return {
             BackendKeys.OUTCOME: OutcomeKind.INVALID_NAME
         }
+    if not (1 <= fiscal_year_end <= 12):
+        return {
+            BackendKeys.OUTCOME: OutcomeKind.INVALID_VALUE
+        }
     try:
         with unit_of_work(db_path) as conn:
             # time.sleep(5)
             sql = """
-                INSERT INTO clients (name, name_standardized, modified_by) 
-                VALUES (?, ?, ?)
-                RETURNING id, name, modified_by
+                INSERT INTO clients (name, name_standardized, fiscal_year_end, modified_by) 
+                VALUES (?, ?, ?, ?)
+                RETURNING id, name, fiscal_year_end, modified_by
             """
-            cur = conn.execute(sql, (name.strip(), name_standardized, modified_by))
+            cur = conn.execute(sql, (name.strip(), name_standardized, fiscal_year_end, modified_by))
             cols = [c[0] for c in cur.description]
             row = cur.fetchall()
         return {
@@ -68,22 +72,26 @@ def append_client(db_path:str, name: str, modified_by: str) -> dict[str, dict[st
             BackendKeys.OUTCOME: OutcomeKind.UNKNOWN
         }
 
-def modify_client(db_path: str, client_id: int, name: str, modified_by: str) -> dict[str, dict[str,str|int]|str]:
+def modify_client(db_path: str, client_id: int, name: str, fiscal_year_end:int, modified_by: str) -> dict[str, dict[str,str|int]|str]:
     name_standardized = string_normalize(name)
     if name_standardized == "":
         return {
             BackendKeys.OUTCOME: OutcomeKind.INVALID_NAME
+        }
+    if not (1 <= fiscal_year_end <= 12):
+        return {
+            BackendKeys.OUTCOME: OutcomeKind.INVALID_VALUE
         }
     try:
         with unit_of_work(db_path) as conn:
             cur = conn.execute(
                 """
                 UPDATE clients
-                SET name=?, name_standardized=?, modified_by=?, modified_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                SET name=?, name_standardized=?, fiscal_year_end=?, modified_by=?, modified_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
                 WHERE id=?
-                RETURNING id, name, modified_by
+                RETURNING id, name, fiscal_year_end, modified_by
                 """,
-                (name.strip(), name_standardized, modified_by, client_id)
+                (name.strip(), name_standardized, fiscal_year_end, modified_by, client_id)
             )
             cols = [c[0] for c in cur.description]
             rows = cur.fetchall()
