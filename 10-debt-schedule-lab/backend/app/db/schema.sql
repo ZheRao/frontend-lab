@@ -6,7 +6,7 @@ CREATE TABLE clients (
     modified_by TEXT NOT NULL,
     modified_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     CONSTRAINT uq_client_name UNIQUE (name_standardized),
-    CONSTRAINT fiscal_year_range 
+    CONSTRAINT fiscal_year_end_range 
         CHECK (fiscal_year_end BETWEEN 1 AND 12)
 );
 
@@ -183,6 +183,41 @@ CREATE TABLE monthly_allocation (
 CREATE UNIQUE INDEX uq_monthly_allocation
     ON monthly_allocation (client_id, forecast_year, source_id, IFNULL(crop_id, 0), month_id);
 
+CREATE TABLE debt_schedule (
+    loan_id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id               INTEGER NOT NULL,
+    forecast_year           INTEGER NOT NULL,
+    source_id               INTEGER NOT NULL,
+    loan_name               TEXT NOT NULL,
+    memo                    TEXT,
+    principal_outstanding   REAL NOT NULL,
+    interest_rate           REAL NOT NULL,
+    interest_included       INTEGER NOT NULL,
+    modified_by             TEXT NOT NULL,
+    modified_at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    CONSTRAINT fk_debt_schedule_to_client
+        FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_debt_schedule_to_forecast_year 
+        FOREIGN KEY (forecast_year) REFERENCES forecast_years(forecast_year) ON DELETE RESTRICT,
+    CONSTRAINT fk_debt_schedule_to_sourcce
+        FOREIGN KEY (source_id) REFERENCES sources(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX debt_schedule_idx 
+    ON debt_schedule (client_id, forecast_year);
+
+CREATE TABLE debt_schedule_payments (
+    id                          INTEGER PRIMARY KEY AUTOINCREMENT,
+    loan_id                     INTEGER NOT NULL,
+    month_id                    INTEGER NOT NULL,
+    amount                      REAL NOT NULL,
+    modified_by                 TEXT NOT NULL,
+    modified_at                 TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    CONSTRAINT fk_debt_payments_to_debt_schedule
+        FOREIGN KEY (loan_id) REFERENCES debt_schedule(loan_id) ON DELETE CASCADE,
+    CONSTRAINT uq_debt_schedule_payment UNIQUE (loan_id, month_id)
+);
+
 
 INSERT INTO crops (name, name_standardized, modified_by)
 VALUES  ('Durum', 'durum', 'Zhe'),
@@ -267,9 +302,7 @@ VALUES  (1, 'CROPS — CURRENT YEAR CROP SALES', 'current_production', 1, 3, 1, 
         (24, 'UTILITIES', 'utilities', 4, 1, 0, 'Zhe'),
         (25, 'TRAVEL', 'travel', 4, 1, 0, 'Zhe'),
         (26, 'INTEREST & BANK CHARGES', 'interest_bank_charges', 4, 1, 0, 'Zhe'),
-        (27, 'INTEREST — LOANS & LEASES', 'interest_loans_leases', 4, 1, 0, 'Zhe'),
-        (28, 'INTEREST — LOANS & LEASES — DEMAND LOAN (LOC)', 'interest_loans_leases_loc', 4, 1, 0, 'Zhe'),
-        (29, 'INTEREST — LOANS & LEASES — DEBT SCHEDULE CALCULATION', 'interest_loans_leases_debt_schedule', 4, 4, 0, 'Zhe'),
+        (27, 'INTEREST — LOANS & LEASES', 'interest_loans_leases', 4, 4, 0, 'Zhe'),
         (30, 'MISCELLANEOUS EXPENSES', 'miscellaneous_expenses', 4, 1, 0, 'Zhe'),
         (31, 'TAXES', 'taxes', 4, 1, 0, 'Zhe'),
         (32, 'LEVIES', 'levies', 4, 1, 0, 'Zhe'),
@@ -279,9 +312,9 @@ VALUES  (1, 'CROPS — CURRENT YEAR CROP SALES', 'current_production', 1, 3, 1, 
         (36, 'CROP SHARE', 'crop_share', 4, 1, 0, 'Zhe'),
         (37, 'GRAIN BAGS', 'grain_bags', 4, 1, 0, 'Zhe'),
         (38, 'VETERINARY, MEDICINE, BREEDING FEES', 'veterinary_medicine_breeding_feed', 4, 1, 0, 'Zhe'),
-        (39, 'PERSONAL INCOME TAXES', 'personal_income_taxes', 5, 4, 0, 'Zhe'),
-        (40, 'CROP ADVANCES REPAID', 'crop_advances_prepaid', 5, 4, 0, 'Zhe'),
-        (41, 'ACCOUNTS PAYABLE', 'accounts_payable', 5, 4, 0, 'Zhe'),
-        (42, 'CAPITAL LEASE PAYMENTS', 'capital_leases', 5, 2, 0, 'Zhe'),
-        (43, 'EQUIPMENT DEBT PAYMENTS', 'equipment_debt', 5, 2, 0, 'Zhe'),
-        (44, 'LAND/BUILDING DEBT PAYMENTS', 'land_building_debt', 5, 2, 0, 'Zhe');
+        (39, 'PERSONAL INCOME TAXES', 'personal_income_taxes', 5, 2, 0, 'Zhe'),
+        (40, 'CROP ADVANCES REPAID', 'crop_advances_prepaid', 5, 2, 0, 'Zhe'),
+        (41, 'ACCOUNTS PAYABLE', 'accounts_payable', 5, 2, 0, 'Zhe'),
+        (42, 'CAPITAL LEASE PAYMENTS', 'capital_leases', 5, 4, 0, 'Zhe'),
+        (43, 'EQUIPMENT DEBT PAYMENTS', 'equipment_debt', 5, 4, 0, 'Zhe'),
+        (44, 'LAND/BUILDING DEBT PAYMENTS', 'land_building_debt', 5, 4, 0, 'Zhe');
