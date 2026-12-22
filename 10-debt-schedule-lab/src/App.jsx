@@ -7,6 +7,7 @@ import HomePage from "./pages/HomePage"
 import NotFoundPage from './pages/NotFoundPage'
 import CropPlanOverview from './pages/CropPlanOverview'
 import QBOConfigOverview from './pages/QBOConfiOverview'
+import DebtSchedulePage from './pages/DebtSchedulePage'
 
 function App(){
 
@@ -17,6 +18,7 @@ function App(){
         <Route path="clients" element={<ClientPage />} />
         <Route path="crop-plans" element={<CropPlanOverview />} />
         <Route path="qbo-config" element={<QBOConfigOverview />} />
+        <Route path="debt-schedule" element={<DebtSchedulePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

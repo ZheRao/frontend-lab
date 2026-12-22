@@ -29,7 +29,7 @@ def _get_debt_schedule(
         SELECT loan_id, client_id, forecast_year, source_id, loan_name, memo, principal_outstanding, interest_rate, interest_included
         FROM debt_schedule
         WHERE client_id = ? AND forecast_year = ?
-        ORDER BY loan_id DESC
+        ORDER BY principal_outstanding, loan_id DESC
         """
     cur = conn.execute(sql, (client_id, forecast_year))
     cols = [c[0] for c in cur.description]
