@@ -1,7 +1,5 @@
 // features/debt-schedule/helpers.js
 
-import { MONTH_ABBR } from "../config"
-
 export function initializeOrderedPayments(fiscal_year_end) {
     const orderedMap = new Map()
     for (let i = fiscal_year_end+1; i <= fiscal_year_end+12; i++) {
@@ -12,7 +10,7 @@ export function initializeOrderedPayments(fiscal_year_end) {
 
 export function expandOrderedPayments({ fiscal_year_end, payments }) {
     const orderedMap = initializeOrderedPayments(fiscal_year_end)
-    for (const [month, amount] of payments) {
+    for (const [month, amount] of Object.entries(payments)) {
         const monthNum = Number(month)
         orderedMap.set(monthNum, amount)
     }

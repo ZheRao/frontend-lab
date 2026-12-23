@@ -778,19 +778,21 @@ function Overview() {
                             </div>
 
                             {/* expandable category section */}
-                            {configsContextMatches && Object.keys(resolved_data).length === 0 ? (
-                                <p className="workspace__message">No QBO configured for this year yet.</p>
-                            ): (
-                                <CategoryCard
-                                    sources_keyed={sources_keyed}
-                                    cf_categories_keyed={cf_category_keyed}
-                                    resolved_data={resolved_data}
-                                    current_revision_id={revision_id}
-                                    revisions_keyed_order={revisions_keyed_order}
-                                    forecast_year={forecast_year}
-                                    onFieldSelect={handleEditSelectQBO}
-                                    handleViewAllocation={handleViewAllocation}
-                                />
+                            {configsContextMatches && (
+                                Object.keys(resolved_data).length === 0 ? (
+                                    <p className="workspace__message">No QBO configured for this year yet.</p>
+                                ): (
+                                    <CategoryCard
+                                        sources_keyed={sources_keyed}
+                                        cf_categories_keyed={cf_category_keyed}
+                                        resolved_data={resolved_data}
+                                        current_revision_id={revision_id}
+                                        revisions_keyed_order={revisions_keyed_order}
+                                        forecast_year={forecast_year}
+                                        onFieldSelect={handleEditSelectQBO}
+                                        handleViewAllocation={handleViewAllocation}
+                                    />
+                                )
                             )}
                         </section>
                     )}

@@ -4,11 +4,14 @@ import { useState, useRef, useEffect } from "react"
 
 import { MONTH_ABBR } from "../config"
 
+const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" })
+
 const initializeDraft = (action, context) => {
     const isEdit = action === 'edit'
 
     return {
         client_id: context.client.id,
+        fiscal_year_end: context.client.fiscal_year_end,
         forecast_year: context.forecast_year,
         source_id: isEdit ? context.source_id : null,
         loan_name: isEdit ? context.loan_name : '',
@@ -18,17 +21,28 @@ const initializeDraft = (action, context) => {
         interest_rate: isEdit
             ? context.interest_rate : '',
         interest_included: isEdit
-            ? context.interest_included : true,
-        consolidated_month_amount: new Map(context.consolidated_month_amount)
+            ? context.interest_included : true,    
+        consolidated_month_amount: new Map(context.consolidated_month_amount),
+        loan_id: isEdit ? context.loan_id : null
     }
 }
 
-export function EditModal({ open, action, onCancel, onSubmit, context, sources, isBusy }) {
-    const [draft, setDraft] = useState(null)    // {client, forecast_year, source_id, loan_name, memo, principal_outstanding, interest_rate, interest_included, consolidated_month_amount}
+// Sum of the draft's month inputs, for display only. Blank or non-numeric inputs count as 0.
+const draftTotal = (monthAmounts) => {
+    let total = 0
+    for (const amount of monthAmounts.values()) {
+        const value = Number(amount)
+        if (Number.isFinite(value)) total += value
+    }
+    return total
+}
+
+export function EditModal({ open, action, onCancel, onSubmit, onDelete, context, sources, isBusy }) {
+    const [draft, setDraft] = useState(null)    // {client_id, fiscal_year_end, forecast_year, source_id, loan_name, memo, principal_outstanding, interest_rate, interest_included, consolidated_month_amount}
     const dialogRef = useRef(null)
 
     useEffect(() => {
-        const dialog = dialogRef.current 
+        const dialog = dialogRef.current
         if (open) {
             if (!dialog.open) {
                 setDraft(initializeDraft(action, context))
@@ -42,12 +56,12 @@ export function EditModal({ open, action, onCancel, onSubmit, context, sources, 
         }
     }, [open, action, context])
 
-    console.log(draft)
+    const isEdit = action === 'edit'
 
     return (
-        <dialog ref={dialogRef} onClose={onCancel} className="dialog dialog--xwide">
+        <dialog ref={dialogRef} onClose={onCancel} className="dialog dialog--xwide loan-dialog">
             {draft !== null && (
-                <form 
+                <form
                     className="dialog-body"
                     onSubmit={ event => {
                         event.preventDefault()
@@ -58,30 +72,29 @@ export function EditModal({ open, action, onCancel, onSubmit, context, sources, 
                     <header className="field-dialog__header">
                         <div className="field-dialog__title-row">
                             <h3 className="dialog-title">
-                                {action === 'edit' ? 'Edit Loan' : 'Crate Loan'}
+                                {isEdit ? 'Edit loan' : 'Add loan'}
                             </h3>
-                            <p className='field_dialog__context'>
+                            <p className="field-dialog__context">
                                 {context?.client.name} · {`Forecast ${context?.forecast_year}`}
                             </p>
                         </div>
                     </header>
 
-                    {/* drafts - exclude monthly payments */}
-                    <div>
-                        {/* choose source */}
+                    {/* loan fields (everything except payments) */}
+                    <div className="loan-dialog__section">
+                        {/* source */}
                         <div className="control">
                             <label htmlFor="source" className="control__label">Source</label>
-                            <select 
+                            <select
                                 id="source"
                                 className="control__select"
                                 value={draft.source_id ?? ""}
                                 onChange={ e => setDraft( prev => ({...prev, source_id: Number(e.target.value)}) ) }
                                 disabled={isBusy}
                             >
-                                <option value="" disabled>Please select a source for the loan entry</option>
+                                <option value="" disabled>Select a source</option>
                                 {sources.map( s => (
-                                    <option key={s.id} value={s.id}
-                                    >
+                                    <option key={s.id} value={s.id}>
                                         {s.name}
                                     </option>
                                 ) )}
@@ -91,7 +104,7 @@ export function EditModal({ open, action, onCancel, onSubmit, context, sources, 
                         {/* loan name */}
                         <label className="field">
                             Loan name
-                            <input 
+                            <input
                                 className="input"
                                 inputMode="text"
                                 value={draft.loan_name}
@@ -103,8 +116,8 @@ export function EditModal({ open, action, onCancel, onSubmit, context, sources, 
                         {/* memo */}
                         <label className="field">
                             Memo (optional)
-                            <textarea 
-                                className="input"
+                            <textarea
+                                className="input textarea"
                                 rows={2}
                                 value={draft.memo ?? ''}
                                 disabled={isBusy}
@@ -113,10 +126,10 @@ export function EditModal({ open, action, onCancel, onSubmit, context, sources, 
                         </label>
 
                         {/* principal outstanding and annual interest rate */}
-                        <div>
+                        <div className="loan-dialog__pair">
                             <label className="field">
                                 Principal outstanding ($)
-                                <input 
+                                <input
                                     className="input"
                                     inputMode="decimal"
                                     value={draft.principal_outstanding ?? ''}
@@ -126,7 +139,7 @@ export function EditModal({ open, action, onCancel, onSubmit, context, sources, 
                             </label>
                             <label className="field">
                                 Annual interest rate (%)
-                                <input 
+                                <input
                                     className="input"
                                     inputMode="decimal"
                                     value={draft.interest_rate ?? ''}
@@ -137,29 +150,87 @@ export function EditModal({ open, action, onCancel, onSubmit, context, sources, 
                         </div>
 
                         {/* interest included? */}
-                        <fieldset>
+                        <fieldset className="loan-dialog__choice">
                             <legend>Interest included in scheduled payments?</legend>
 
-                            <label>
-                                <input 
+                            <label className="loan-dialog__radio">
+                                <input
                                     type="radio"
+                                    name="interest_included"
                                     checked={draft.interest_included === true}
                                     onChange={() => setDraft( prev => ({...prev, interest_included: true}) )}
+                                    disabled={isBusy}
                                 />
                                 Yes
                             </label>
 
-                            <label>
-                                <input 
+                            <label className="loan-dialog__radio">
+                                <input
                                     type="radio"
+                                    name="interest_included"
                                     checked={draft.interest_included === false}
                                     onChange={() => setDraft( prev => ({...prev, interest_included: false}) )}
+                                    disabled={isBusy}
                                 />
                                 No
                             </label>
                         </fieldset>
+                    </div>
+                    {/* ↑ loan-dialog__section closes here, so payments sit outside it */}
 
-                        {/* scheduled payments */}
+                    {/* scheduled payments */}
+                    <div className="loan-dialog__payments">
+                        <div className="loan-dialog__payments-head">
+                            <h4 className="loan-dialog__payments-title">Scheduled payments</h4>
+                            <span className="loan-dialog__total">
+                                {money.format(draftTotal(draft.consolidated_month_amount))}
+                            </span>
+                        </div>
+
+                        <div className="month-grid">
+                            {Array.from(draft.consolidated_month_amount.entries()).map(([month_id, amount]) => (
+                                <label key={month_id} className="loan-dialog__month">
+                                    {MONTH_ABBR[String(month_id)]} {month_id > draft.fiscal_year_end ? draft.forecast_year - 1 : draft.forecast_year}
+                                    <input
+                                        className="input"
+                                        inputMode="decimal"
+                                        value={amount}
+                                        disabled={isBusy}
+                                        onChange={ e => setDraft( prev => {
+                                            const next = new Map(prev.consolidated_month_amount)
+                                            next.set(month_id, e.target.value)
+
+                                            return {
+                                                ...prev,
+                                                consolidated_month_amount: next
+                                            }
+                                        } ) }
+                                    />
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* footer: Delete left (edit only), Cancel + Save right */}
+                    <div className="loan-dialog__footer">
+                        {isEdit && (
+                            <button
+                                type="button"
+                                className="text-button text-button--danger"
+                                onClick={onDelete}
+                                disabled={isBusy}
+                            >
+                                Delete loan
+                            </button>
+                        )}
+                        <div className="actions">
+                            <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={isBusy}>
+                                Cancel
+                            </button>
+                            <button type="submit" className="btn btn-primary" disabled={isBusy}>
+                                {isEdit ? 'Save changes' : 'Add loan'}
+                            </button>
+                        </div>
                     </div>
                 </form>
             )}

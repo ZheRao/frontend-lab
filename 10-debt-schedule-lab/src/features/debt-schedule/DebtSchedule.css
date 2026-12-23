@@ -1,0 +1,461 @@
+/* =========================================================
+   DEBT SCHEDULE — feature layer
+   Load order in main.jsx: global.css → config-pages.css → DebtSchedule.css
+   Uses tokens only; no new colours.
+   ========================================================= */
+
+
+/* ---------- Section (layer 2, inside .workspace) ---------- */
+.debt-schedule {
+  display: grid;
+  gap: 20px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--divider);
+}
+
+.debt-schedule__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.debt-schedule__title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.debt-schedule__tools {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Fiscal period line under the selectors */
+.debt-schedule__period {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+
+/* ---------- Summary: two figures side by side ---------- */
+.debt-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--divider);
+  border-bottom: 1px solid var(--divider);
+}
+
+.debt-summary__item {
+  display: grid;
+  gap: 4px;
+}
+
+.debt-summary__label {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+.debt-summary__value {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.debt-summary__note {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+
+/* ---------- Source group: <details className="debt-group" open> ---------- */
+.debt-groups {
+  display: grid;
+  gap: 12px;
+}
+
+.debt-group {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.debt-group__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;                         /* hide the default marker */
+  border-radius: var(--radius-card);
+}
+
+.debt-group__summary::-webkit-details-marker {
+  display: none;
+}
+
+.debt-group__summary:hover {
+  background: var(--surface-button);
+}
+
+.debt-group__summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Chevron: a plain ">" that turns down when open */
+.debt-group__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--text-faint);
+  transition: transform 150ms ease;
+}
+
+.debt-group[open] .debt-group__chevron {
+  transform: rotate(90deg);
+}
+
+.debt-group__title {
+  flex: 1;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.debt-group__count {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.debt-group__body {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+
+.debt-group__empty {
+  padding: 16px;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+
+/* ---------- Loan card ---------- */
+.loan-card {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+/* Row 1: name + memo, pencil at the top right */
+.loan-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.loan-card__identity {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.loan-card__name {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.loan-card__memo {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+
+.loan-card__edit {
+  flex-shrink: 0;
+  display: inline-flex;
+  padding: 6px;
+  margin: -6px -6px 0 0;                    /* bigger hit area, icon stays aligned */
+  color: var(--text-faint);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.loan-card__edit:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-button);
+}
+
+.loan-card__edit:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.loan-card__edit:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Row 2: principal, interest included, rate */
+.loan-card__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.loan-card__fact {
+  display: grid;
+  gap: 4px;
+}
+
+.loan-card__fact-label {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.loan-card__fact-value {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ---------- Month grid: at most 4 per row, fewer when narrow ----------
+   The max() keeps the minimum column at a quarter of the row, so the grid
+   never goes past 4 columns, and drops to 3, 2, 1 below ~120px per tile. */
+.month-grid {
+  --month-gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(120px, (100% - 3 * var(--month-gap)) / 4), 1fr)
+  );
+  gap: var(--month-gap);
+}
+
+/* Empty month: no fill, faint outline — sits back on the card */
+.month-tile {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.month-tile__label {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+.month-tile__amount {
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+
+/* Paid month: lighter fill than the card, full-strength text */
+.month-tile--paid {
+  background: var(--surface-raised);
+  border-color: var(--border-raised);
+}
+
+.month-tile--paid .month-tile__label {
+  color: var(--text-muted);
+}
+
+.month-tile--paid .month-tile__amount {
+  color: var(--text);
+  font-weight: 600;
+}
+
+
+/* ---------- Loan dialog (add / edit) ----------
+   <dialog className="dialog dialog--xwide"> already sets width and scroll. */
+.loan-dialog__section {
+  display: grid;
+  gap: 16px;
+}
+
+/* Two fields side by side: principal + rate */
+.loan-dialog__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Interest included: <fieldset className="loan-dialog__choice"> */
+.loan-dialog__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.loan-dialog__choice legend {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.loan-dialog__radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+/* Custom radio: hollow ring when off, filled light dot with a ring when on */
+.loan-dialog__radio input {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  border: 2px solid var(--text-faint);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.loan-dialog__radio input:checked {
+  border-color: var(--light);
+  background: var(--light);
+  box-shadow: inset 0 0 0 3px var(--surface-card);   /* gap between ring and dot */
+}
+
+.loan-dialog__radio input:hover:not(:disabled):not(:checked) {
+  border-color: var(--text-muted);
+}
+
+.loan-dialog__radio input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.loan-dialog__radio input:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Dim the label of the unselected option, so the choice reads from the text too */
+.loan-dialog__radio:has(input:not(:checked)) {
+  color: var(--text-muted);
+}
+
+/* Scheduled payments: title row with the draft total, then the inputs */
+.loan-dialog__payments {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+
+.loan-dialog__payments-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.loan-dialog__payments-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.loan-dialog__total {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Each month input: <label className="loan-dialog__month"> inside a .month-grid */
+.loan-dialog__month {
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.loan-dialog__month .input {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reason Save is disabled */
+.loan-dialog__hint {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+/* Footer: Delete on the left, Cancel + Save on the right */
+.loan-dialog__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+
+.loan-dialog__footer .actions {
+  margin-left: auto;                        /* stays right when there is no Delete */
+}
+
+/* Quiet destructive text button, same shape as .text-button */
+.text-button--danger {
+  margin-right: 0;
+  margin-left: -6px;
+  color: var(--danger);
+}
+
+.text-button--danger:hover:not(:disabled) {
+  color: var(--danger-hover);
+}
+
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 640px) {
+  .debt-summary,
+  .loan-card__facts,
+  .loan-dialog__pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Loan dialog: grey surface like the cards, so the sunken inputs stand out */
+.dialog.loan-dialog {
+  background: var(--surface-card);
+}
+
+/* Fields share the dialog's surface; the border alone marks them */
+.loan-dialog .input,
+.loan-dialog .control__select {
+  background: transparent;
+  border-color: var(--border-strong);
+}
+
+.loan-dialog .input:hover:not(:disabled),
+.loan-dialog .control__select:hover:not(:disabled) {
+  border-color: var(--border-raised);
+}
