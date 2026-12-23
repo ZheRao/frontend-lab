@@ -104,7 +104,7 @@ def _patch_body(**overrides):
 def _create_loan(api, client_id, **overrides):
     resp = api.post(f"{BASE}/debt-schedules", json=_post_body(client_id, **overrides))
     assert resp.status_code == 201
-    return resp.json()["loans"][0]["loan_id"]
+    return max(loan["loan_id"] for loan in resp.json()["loans"])
 
 
 def _modified_by(db_path, loan_id):

@@ -4,6 +4,8 @@ import { useState, useRef, useEffect } from "react"
 
 import { MONTH_ABBR } from "../config"
 
+import { formatValue } from "../helpers"
+
 const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" })
 
 const initializeDraft = (action, context) => {
@@ -37,7 +39,7 @@ const draftTotal = (monthAmounts) => {
     return total
 }
 
-export function EditModal({ open, action, onCancel, onSubmit, onDelete, context, sources, isBusy }) {
+export function EditModal({ open, action, onCancel, onSubmit, context, sources, isBusy }) {
     const [draft, setDraft] = useState(null)    // {client_id, fiscal_year_end, forecast_year, source_id, loan_name, memo, principal_outstanding, interest_rate, interest_included, consolidated_month_amount}
     const dialogRef = useRef(null)
 
@@ -213,16 +215,6 @@ export function EditModal({ open, action, onCancel, onSubmit, onDelete, context,
 
                     {/* footer: Delete left (edit only), Cancel + Save right */}
                     <div className="loan-dialog__footer">
-                        {isEdit && (
-                            <button
-                                type="button"
-                                className="text-button text-button--danger"
-                                onClick={onDelete}
-                                disabled={isBusy}
-                            >
-                                Delete loan
-                            </button>
-                        )}
                         <div className="actions">
                             <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={isBusy}>
                                 Cancel
@@ -237,3 +229,48 @@ export function EditModal({ open, action, onCancel, onSubmit, onDelete, context,
         </dialog>
     )
 }
+
+export function DeleteLoanModal({ open, loan, onConfirm, onClose, isBusy}){
+    const dialogRef = useRef(null)
+
+    useEffect(()=> {
+        const dialog = dialogRef.current 
+        if (open) {
+            if (!dialog.open) dialog.showModal()
+        } else {
+            if (dialog.open) dialog.close()
+        }
+    }, [open])
+
+    return (
+        <dialog ref={dialogRef} onClose={onClose} className="dialog dialog--danger"
+            onCancel={(event) => {
+                if (isBusy) event.preventDefault()
+            }}
+        >
+            <form 
+                className="dialog-body"
+                onSubmit={(e) => {
+                    e.preventDefault()
+                    onConfirm()
+                }} 
+            >
+                <h3 className="dialog-title">Delete Loan?</h3>
+                <p className="highlight-box">{loan.loan_name} · ${formatValue(loan.principal_outstanding)}</p>
+                <p className="dialog-text">This loan will be permanently removed.</p>
+                <div className="actions">
+                    <button 
+                        type="button" className="btn btn-secondary" autoFocus
+                        onClick={()=>dialogRef.current.close()}
+                        disabled={isBusy}
+                    >
+                        Cancel
+                    </button>
+                    <button type="submit" className="btn btn-danger" disabled={isBusy}>
+                        {isBusy ? 'Deleting...' : 'Delete'}
+                    </button>
+                </div>
+            </form>
+        </dialog>
+    )
+} 

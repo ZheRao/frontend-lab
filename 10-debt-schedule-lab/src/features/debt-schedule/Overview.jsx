@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react"
 import { useSearchParams } from "react-router"
 
 import { postDebtSchedule, patchDebtSchedule, deleteDebtSchedule, getDebtSchedule } from "./debtScheduleApi.js"
-import { EditModal } from "./Modals.jsx"
+import { EditModal, DeleteLoanModal } from "./Modals.jsx"
 import { LoanCard } from "./LoanCard.jsx"
 
 import ErrorDialog from "../../ErrorDialog.jsx"
@@ -112,12 +112,25 @@ export default function Overview(){
         // 'edit' branch: start from loan card, capturing context, inherited draft, reset ...
         // 'delete' branch: start from loan card, confirm, reset on cancel or runWrite
 
+    //  custom hook - disable 'Esc' while system busy
+    useEffect(()=>{
+        if (!isSysBusy) return 
+        const blockEscape = (event) => {
+            if (event.key==='Escape') event.preventDefault()
+        }
+        document.addEventListener('keydown', blockEscape, true)
+        return () => document.removeEventListener('keydown', blockEscape, true)
+    }, [isSysBusy])
 
     // URL states - read
     const [searchParams, setSearchParams] = useSearchParams()
     const client_id = searchParams.get("client") && Number(searchParams.get("client"))
     const client = catalog.clients.find( c => c.id === client_id )
     const forecast_year = searchParams.get("year") && Number(searchParams.get("year"))
+
+    // URL state - useRef for across-context check
+    const scopeRef = useRef({ client_id, forecast_year })
+    scopeRef.current = { client_id, forecast_year }
 
     // URL states - validate
     const valid_client_ids = catalog.clients.map( c => c.id )
@@ -155,6 +168,7 @@ export default function Overview(){
     }, [catalog.status, client_id, forecast_year])
 
     // debt schedule data - data state
+    const [editTarget, setEditTarget] = useState(null)   // the loan being edited, or null
     const [data, setData] = useState(null)  // { client_id, forecast_year, loans, summary }
     const isDataCurrent = 
         data !== null && 
@@ -165,6 +179,7 @@ export default function Overview(){
     const readNum = useRef(0)
     const refresh = async () => {
         const currentRead = ++readNum.current 
+        
 
         if (url_state !== 'valid') {
             setData(null)
@@ -177,7 +192,8 @@ export default function Overview(){
         try {
             const result = await getDebtSchedule({client_id, forecast_year})
             if (currentRead === readNum.current) {
-                if (result.client_id === client_id && result.forecast_year === forecast_year) {
+                const currentScope = scopeRef.current
+                if (result.client_id === currentScope.client_id && result.forecast_year === currentScope.forecast_year) {
                     setData(result)
                     return 'success'
                 }
@@ -194,34 +210,6 @@ export default function Overview(){
         }
     }
 
-
-    
-    // error - handling
-    const handleErrorRecovery = async () => {
-        if (error === null) return 
-        const recovery = error.recovery 
-
-        // close error dialog
-        setError(null)
-
-        // reset action if recovery is not return-to-edit
-        if (recovery !== 'return-to-edit') setAction('')
-
-        if (recovery === 'refresh') {
-            const result = await refresh()
-
-            if (result === 'failure' || result === 'context-mismatch') {
-                setError(REFRESH_FAILURE_ERROR)
-            }
-        } else if (recovery === 'refresh-catalog') {
-            const result = await refreshCatalog()
-
-            if (result === 'failure') {
-                setError(CATALOG_REFRESH_FAILURE_ERROR)
-            }
-        }
-    }
-
     // mutation - runWrite
     const requestLock = useRef(null)
     const mutationNum = useRef(0)
@@ -230,13 +218,16 @@ export default function Overview(){
         setSysState('processing')
         requestLock.current = true 
         const currentMutationNum = ++mutationNum.current
+        
 
         try {
             const result = await mutationService()
             if (currentMutationNum === mutationNum.current) {
                 setSysState('success')
                 setAction('')
-                if (result.client_id === client_id && result.forecast_year === forecast_year) {
+                setEditTarget(null)
+                const currentScope = scopeRef.current
+                if (result.client_id === currentScope.client_id && result.forecast_year === currentScope.forecast_year) {
                     ++readNum.current // invalidate potential outstanding reads, avoid overwritting new data extracted here
                     setData(result)
                 }
@@ -244,22 +235,34 @@ export default function Overview(){
         } catch (err) {
             if (currentMutationNum === mutationNum.current) {
                 setSysState('idle')
-                if (err instanceof ApiError && err.type === 'refresh') {
-                    setError({
-                        type: err?.type,
-                        code: err?.code,
-                        message: err?.message,
-                        title: 'Request Completed; Refresh Failed',
-                        recovery: 'refresh'
-                    })
-                } else if (err instanceof ApiError && err.type === 'non-retryable') {
-                    setError({
-                        type: err?.type,
-                        code: err?.code,
-                        message: err?.message,
-                        title: 'Request Failed',
-                        recovery: 'return-to-edit'
-                    })
+                if (err instanceof ApiError) {
+                    if (err.type === 'refresh') {
+                        setError({
+                            type: err?.type,
+                            code: err?.code,
+                            message: err?.message,
+                            title: 'Request Completed; Refresh Failed',
+                            recovery: 'refresh'
+                        })
+                    } else if (err.code === 'NOT_FOUND') {
+                        setError({
+                            type: err?.type,
+                            code: err?.code,
+                            message: err?.message,
+                            title: 'Loan Not Found',
+                            recovery: 'refresh'
+                        })
+                    } else if (err.type === 'non-retryable') {
+                        setError({
+                            type: err?.type,
+                            code: err?.code,
+                            message: err?.message,
+                            title: 'Request Failed',
+                            recovery: 'return-to-edit'
+                        })
+                    } else {
+                        setError(UNKNOWN_ERROR)
+                    }
                 } else {
                     setError(UNKNOWN_ERROR)
                 }
@@ -384,6 +387,79 @@ export default function Overview(){
         }))
     }
 
+    // mutation - PATCH handler
+    const patchHandler = async (draft) => {
+        if (client_id !== draft?.client_id || forecast_year !== draft?.forecast_year) return 
+
+        if (!validateDraft(draft)) return 
+
+        const month_ids = []
+        const amounts = []
+
+        for (const [month, raw_amount] of draft.consolidated_month_amount) {
+            const amount = Number(raw_amount)
+            if (amount > 0) {
+                month_ids.push(Number(month))
+                amounts.push(amount)
+            }
+        }
+
+        await runWrite(() => patchDebtSchedule({
+            client_id: draft.client_id,
+            forecast_year: draft.forecast_year,
+            loan_id: draft.loan_id,
+            source_id: draft.source_id,
+            loan_name: draft.loan_name.trim(),
+            memo: draft.memo?.trim() || null,
+            principal_outstanding: Number(draft.principal_outstanding),
+            interest_rate: Number(draft.interest_rate),
+            interest_included: draft.interest_included,
+            month_ids,
+            amounts
+        }))
+    }
+
+    // mutation - DELETE handler
+    const deleteHandler = async () => {
+        if (action !== 'delete' || editTarget === null) return 
+
+        // no context check, because if client id or forecast year changes, the delete request would return NOT FOUND
+        await runWrite(() => deleteDebtSchedule({
+            client_id: client_id,   
+            forecast_year: forecast_year,
+            loan_id: editTarget.loan_id,
+        }))
+    }
+
+    // error - handling
+    const handleErrorRecovery = async () => {
+        if (error === null) return 
+        const recovery = error.recovery 
+
+        // close error dialog
+        setError(null)
+
+        // reset action if recovery is not return-to-edit
+        if (recovery !== 'return-to-edit') {
+            setAction('')
+            setEditTarget(null)
+        }
+
+        if (recovery === 'refresh') {
+            const result = await refresh()
+
+            if (result === 'failure' || result === 'context-mismatch') {
+                setError(REFRESH_FAILURE_ERROR)
+            }
+        } else if (recovery === 'refresh-catalog') {
+            const result = await refreshCatalog()
+
+            if (result === 'failure') {
+                setError(CATALOG_REFRESH_FAILURE_ERROR)
+            }
+        }
+    }
+
 
 
 
@@ -470,17 +546,19 @@ export default function Overview(){
                                 </p>
 
                                 {/* summary: two figures side by side */ }
-                                <div className="debt-summary">
-                                    <div className="debt-summary__item">
-                                        <span className="debt-summary__label">Total scheduled payments</span>
-                                        <span className="debt-summary__value">$ {formatValue(data?.summary?.total_scheduled_payments)}</span>
+                                {isDataCurrent && (
+                                    <div className="debt-summary">
+                                        <div className="debt-summary__item">
+                                            <span className="debt-summary__label">Total scheduled payments</span>
+                                            <span className="debt-summary__value">${formatValue(data?.summary?.total_scheduled_payments)}</span>
+                                        </div>
+                                        <div className="debt-summary__item">
+                                            <span className="debt-summary__label">Unaccounted interest</span>
+                                            <span className="debt-summary__value">${formatValue(data?.summary?.unaccounted_interest)}</span>
+                                            <span className="debt-summary__note">Allocated evenly across the 12 months of the forecast year.</span>
+                                        </div>
                                     </div>
-                                    <div className="debt-summary__item">
-                                        <span className="debt-summary__label">Unaccounted interest</span>
-                                        <span className="debt-summary__value">$ {formatValue(data?.summary?.unaccounted_interest)}</span>
-                                        <span className="debt-summary__note">Allocated evenly across the 12 months of the forecast year.</span>
-                                    </div>
-                                </div>
+                                )}
 
                                 {/* header and add loan button */}
                                 <div className="debt-schedule__header">
@@ -529,7 +607,14 @@ export default function Overview(){
                                                                     loan={loan}
                                                                     fiscalYearEnd={client.fiscal_year_end}
                                                                     forecastYear={forecast_year}
-                                                                    onEdit={null}
+                                                                    onEdit={(loan) => {
+                                                                        setEditTarget(loan)
+                                                                        setAction('edit')
+                                                                    }}
+                                                                    onDelete={(loan) => {
+                                                                        setEditTarget(loan)
+                                                                        setAction('delete')
+                                                                    }}
                                                                     disabled={isSysBusy}
                                                                 />
                                                             ) )}
@@ -546,8 +631,11 @@ export default function Overview(){
                                 <EditModal 
                                     open={action === 'edit' || action === 'add'}
                                     action={action}
-                                    onCancel={()=>setAction('')}
-                                    onSubmit={action === 'add' ? postHandler : null}
+                                    onCancel={()=>{
+                                        setAction('')
+                                        setEditTarget(null)
+                                    }}
+                                    onSubmit={action === 'add' ? postHandler : patchHandler}
                                     sources={catalog.sources.filter( s => s.id !== 27 )}
                                     context={{
                                         client,
@@ -555,10 +643,35 @@ export default function Overview(){
                                         consolidated_month_amount: 
                                             action === 'add' 
                                             ? initializeOrderedPayments(client.fiscal_year_end)
-                                            : []
+                                            : expandOrderedPayments({
+                                                fiscal_year_end: client.fiscal_year_end,
+                                                payments: editTarget?.payments ?? {}
+                                            }),
+                                        ...(action === 'edit' && editTarget !== null ? {
+                                            loan_id: editTarget.loan_id,
+                                            source_id: editTarget.source_id,
+                                            loan_name: editTarget.loan_name,
+                                            memo: editTarget.memo,
+                                            principal_outstanding: editTarget.principal_outstanding,
+                                            interest_rate: editTarget.interest_rate,
+                                            interest_included: editTarget.interest_included,
+                                        } : {})
                                     }}
                                     isBusy={isSysBusy}
                                 />
+
+                                {action === 'delete' && (
+                                    <DeleteLoanModal
+                                        open={action === 'delete'}
+                                        onClose={()=>{
+                                            setAction('')
+                                            setEditTarget(null)
+                                        }}
+                                        onConfirm={deleteHandler}
+                                        loan={editTarget}
+                                        isBusy={isSysBusy}
+                                    />
+                                )}
 
                             </section>
                         )}

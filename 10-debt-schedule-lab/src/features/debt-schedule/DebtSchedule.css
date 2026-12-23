@@ -180,11 +180,17 @@
   overflow-wrap: anywhere;
 }
 
-.loan-card__edit {
+/* Pencil + trash, top right of the card */
+.loan-card__actions {
   flex-shrink: 0;
+  display: flex;
+  gap: 4px;
+  margin: -6px -6px 0 0;                    /* icons line up with the card edge */
+}
+
+.loan-card__icon-button {
   display: inline-flex;
   padding: 6px;
-  margin: -6px -6px 0 0;                    /* bigger hit area, icon stays aligned */
   color: var(--text-faint);
   background: transparent;
   border: 0;
@@ -192,17 +198,23 @@
   cursor: pointer;
 }
 
-.loan-card__edit:hover:not(:disabled) {
+.loan-card__icon-button:hover:not(:disabled) {
   color: var(--text);
   background: var(--surface-button);
 }
 
-.loan-card__edit:disabled {
+/* Trash: same quiet grey until hovered or focused, then red */
+.loan-card__icon-button--danger:hover:not(:disabled),
+.loan-card__icon-button--danger:focus-visible {
+  color: var(--danger);
+}
+
+.loan-card__icon-button:disabled {
   cursor: default;
   opacity: 0.4;
 }
 
-.loan-card__edit:focus-visible {
+.loan-card__icon-button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }

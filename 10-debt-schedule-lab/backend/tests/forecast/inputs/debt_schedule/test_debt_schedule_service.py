@@ -115,9 +115,10 @@ def _update(
 
 
 def _created_loan_id(result):
-    # Loans are returned in descending loan_id order, so the newest loan is first.
+    # The new loan has the highest loan_id in the scope (AUTOINCREMENT),
+    # whatever order the loans come back in.
     assert result[OUTCOME] == OutcomeKind.CREATED
-    return result[RESULT]["loans"][0]["loan_id"]
+    return max(loan["loan_id"] for loan in result[RESULT]["loans"])
 
 
 def _query(db_path, sql, params=()):
@@ -593,14 +594,16 @@ def test_list_empty_scope_returns_empty_dataset(db_path, client_id):
     }
 
 
-def test_list_orders_loans_descending_and_keys_payments_by_month(db_path, client_id):
-    first = _created_loan_id(_create(db_path, client_id, loan_name="First", month_ids=(9, 3), amounts=(30.0, 10.0)))
-    second = _created_loan_id(_create(db_path, client_id, loan_name="Second", month_ids=(1,), amounts=(5.0,)))
+def test_list_orders_loans_by_principal_then_loan_id_and_keys_payments_by_month(db_path, client_id):
+    small = _created_loan_id(_create(db_path, client_id, loan_name="Small", principal=100.0, month_ids=(9, 3), amounts=(30.0, 10.0)))
+    big_older = _created_loan_id(_create(db_path, client_id, loan_name="Big older", principal=500.0, month_ids=(1,), amounts=(5.0,)))
+    big_newer = _created_loan_id(_create(db_path, client_id, loan_name="Big newer", principal=500.0, month_ids=(2,), amounts=(5.0,)))
 
     loans = service.list_debt_schedules(db_path, client_id, YEAR)[RESULT]["loans"]
 
-    assert [loan["loan_id"] for loan in loans] == [second, first]
-    assert loans[1]["payments"] == {"3": 10.0, "9": 30.0}
+    # principal descending; equal principals by loan_id descending
+    assert [loan["loan_id"] for loan in loans] == [big_newer, big_older, small]
+    assert loans[2]["payments"] == {"3": 10.0, "9": 30.0}
 
 
 def test_list_summary_totals_payments_and_unaccounted_interest(db_path, client_id):

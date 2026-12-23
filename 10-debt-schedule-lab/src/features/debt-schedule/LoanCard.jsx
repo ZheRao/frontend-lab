@@ -3,6 +3,8 @@
 import { MONTH_ABBR } from "../config"
 import { expandOrderedPayments } from "./helpers.js"
 
+import { Pencil, Trash2 } from "lucide-react"
+
 const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" })
 const percent = new Intl.NumberFormat("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -11,7 +13,7 @@ const percent = new Intl.NumberFormat("en-CA", { minimumFractionDigits: 2, maxim
 const calendarYear = (month_id, fiscal_year_end, forecast_year) =>
     month_id > fiscal_year_end ? forecast_year - 1 : forecast_year
 
-export function LoanCard({ loan, fiscalYearEnd, forecastYear, onEdit, disabled }) {
+export function LoanCard({ loan, fiscalYearEnd, forecastYear, onEdit, onDelete, disabled }) {
     // Map of month_id -> amount, in fiscal order, with 0 for months without a payment
     const orderedPayments = expandOrderedPayments({
         fiscal_year_end: fiscalYearEnd,
@@ -21,7 +23,7 @@ export function LoanCard({ loan, fiscalYearEnd, forecastYear, onEdit, disabled }
     return (
         <article className="loan-card">
 
-            {/* row 1: name + memo, pencil on the right */}
+            {/* row 1: name + memo, actions on the right */}
             <div className="loan-card__head">
                 <div className="loan-card__identity">
                     <h3 className="loan-card__name">{loan.loan_name}</h3>
@@ -29,17 +31,29 @@ export function LoanCard({ loan, fiscalYearEnd, forecastYear, onEdit, disabled }
                         <p className="loan-card__memo">{loan.memo}</p>
                     )}
                 </div>
-                <button
-                    type="button"
-                    className="loan-card__edit"
-                    aria-label={`Edit ${loan.loan_name}`}
-                    onClick={() => onEdit(loan)}
-                    disabled={disabled}
-                >
-                    <svg className="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M4 20h4L19 9l-4-4L4 16v4z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                    </svg>
-                </button>
+
+                <div className="loan-card__actions">
+                    <button
+                        type="button"
+                        className="loan-card__icon-button"
+                        aria-label={`Edit ${loan.loan_name}`}
+                        title="Edit loan"
+                        onClick={() => onEdit(loan)}
+                        disabled={disabled}
+                    >
+                        <Pencil size={16} aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        className="loan-card__icon-button loan-card__icon-button--danger"
+                        aria-label={`Delete ${loan.loan_name}`}
+                        title="Delete loan"
+                        onClick={() => onDelete(loan)}
+                        disabled={disabled}
+                    >
+                        <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                </div>
             </div>
 
             {/* row 2: principal, interest included, rate */}
